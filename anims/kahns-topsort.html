@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kahn's Topological Sort Animation</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b; background: #f8fafc;
+  }
+  .wrap { max-width: 1152px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 1.25rem; font-weight: 700; margin: 0; color: #0f172a; }
+  .sub { font-size: .85rem; color: #64748b; margin: 4px 0 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .spacer { flex: 1; }
+  .btn {
+    padding: 6px 12px; border-radius: 8px; font-size: .85rem; font-weight: 500;
+    border: none; cursor: pointer; background: #f1f5f9; color: #334155;
+  }
+  .btn:hover { background: #e2e8f0; }
+  .btn.primary { background: #2563eb; color: #fff; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.dark { background: #1e293b; color: #fff; }
+  .btn.dark:hover { background: #0f172a; }
+  select { padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: .85rem; background: #fff; color: #334155; }
+  .lab { font-size: .85rem; color: #64748b; display: inline-flex; align-items: center; gap: 8px; }
+  .chip { font-size: .72rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 4px 8px; border-radius: 6px; background: #f1f5f9; color: #475569; white-space: nowrap; }
+  .chip.green { background: #dcfce7; color: #166534; }
+  .chip.amber { background: #fef3c7; color: #92400e; }
+  .stepinfo { font-size: .85rem; color: #64748b; }
+  .progress { height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+  .progress > div { height: 100%; background: #2563eb; transition: width .15s; }
+  .narr { border-left: 4px solid; border-radius: 0 8px 8px 0; padding: 12px 16px; font-size: .875rem; min-height: 52px; display: flex; align-items: center; }
+  .k-init, .k-computed, .k-initq, .k-exit { border-color: #94a3b8; background: #f8fafc; color: #334155; }
+  .k-count { border-color: #60a5fa; background: #eff6ff; color: #1e3a8a; }
+  .k-enqueue, .k-decZero { border-color: #fbbf24; background: #fffbeb; color: #78350f; }
+  .k-skip { border-color: #cbd5e1; background: #f8fafc; color: #475569; }
+  .k-dequeue { border-color: #22c55e; background: #f0fdf4; color: #14532d; }
+  .k-dec { border-color: #c084fc; background: #faf5ff; color: #581c87; }
+  .k-ok { border-color: #16a34a; background: #f0fdf4; color: #14532d; }
+  .k-cycle { border-color: #ef4444; background: #fef2f2; color: #7f1d1d; }
+  .grid { display: grid; gap: 14px; align-items: start; }
+  @media (min-width: 1024px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; padding: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .cardtitle { font-size: .85rem; font-weight: 600; color: #334155; margin: 0 0 8px; }
+  svg.graph { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; font-size: .72rem; color: #64748b; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .dot.unseen { border: 1px solid #cbd5e1; }
+  .arrays { display: flex; flex-direction: column; gap: 12px; }
+  .arrtitle { font-size: .8rem; font-weight: 600; color: #334155; margin: 0 0 6px; }
+  .arrrow { display: flex; gap: 4px; }
+  .cell { width: 44px; border: 1px solid #e2e8f0; border-radius: 6px; text-align: center; padding: 3px 0; background: #f8fafc; }
+  .cell.hl-blue { background: #dbeafe; border-color: #93c5fd; }
+  .cell.hl-purple { background: #f3e8ff; border-color: #d8b4fe; }
+  .cell.hl-amber { background: #fef3c7; border-color: #fcd34d; }
+  .cell .idx { font-size: 10px; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .cell .val { font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #334155; }
+  .cell .val.zero { color: #16a34a; }
+  .slot { width: 44px; height: 40px; border: 1px solid #e2e8f0; border-radius: 6px; text-align: center; line-height: 38px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; font-size: 14px; background: #f8fafc; color: #cbd5e1; }
+  .slot.queue { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+  .slot.done { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .slot.hlslot { outline: 2px solid #2563eb; outline-offset: -1px; }
+  .ptr { width: 44px; text-align: center; font-size: 9px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #1d4ed8; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; overflow: auto; max-height: 560px; }
+  .codeline { display: flex; }
+  .codeline.active { background: #e0f2fe; }
+  .ln { width: 28px; flex-shrink: 0; text-align: right; padding-right: 8px; color: #cbd5e1; user-select: none; }
+  .codeline.active .ln { color: #0369a1; font-weight: 700; }
+  .cl { white-space: pre; color: #475569; }
+  .codeline.active .cl { color: #0c4a6e; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+<script>
+/*PURE-START*/
+var CODE = [
+  "void inDegrees (GraphL g, int n, int inD[]) {",
+  "    int i;",
+  "    struct edge *p;",
+  "",
+  "    for (i=0; i<n; inD[i++]=0) ;",
+  "",
+  "    for (i=0; i<n; i++)",
+  "        for (p=g[i]; p; p = p->next)",
+  "            inD[p->dest]++;",
+  "}",
+  "",
+  "// A fila de espera t\u00edpica de uma travessia em largura",
+  "// est\u00e1 contida no pr\u00f3prio array onde se constr\u00f3i a OT,",
+  "// entre os \u00edndices first e last-1.",
+  "",
+  "int topSort_Kahn (GraphL g, int n, int tsort[]) {",
+  "",
+  "    int inD[n], first, t, v;",
+  "    struct edge *p;",
+  "",
+  "    inDegrees (g, n, inD);",
+  "",
+  "    first = t = 0;",
+  "    for (v=0; v<n; v++)",
+  "        if (inD[v]== 0) tsort[t++] = v;",
+  "",
+  "    while (first != t) {",
+  "        v = tsort[first++];",
+  "        for (p=g[v]; p; p=p->next)",
+  "            if (! --inD[p->dest]) tsort[t++] = p->dest;",
+  "    }",
+  "",
+  "    return (first != n);",
+  "}"
+];
+
+var GRAPHS = [
+  {
+    key: "classic",
+    name: "Classic DAG (7 vertices)",
+    verts: [0, 1, 2, 3, 4, 5, 6],
+    pos: { 0: [60, 170], 1: [180, 60], 2: [180, 280], 3: [300, 170], 4: [300, 280], 5: [430, 170], 6: [505, 60] },
+    adj: {
+      0: [1, 2],
+      1: [3],
+      2: [3, 4],
+      3: [5],
+      4: [5],
+      5: [6],
+      6: []
+    }
+  },
+  {
+    key: "twosources",
+    name: "Two sources (7 vertices)",
+    verts: [0, 1, 2, 3, 4, 5, 6],
+    pos: { 0: [60, 60], 1: [60, 170], 2: [60, 280], 3: [200, 115], 4: [200, 225], 5: [340, 170], 6: [470, 170] },
+    adj: {
+      0: [3],
+      1: [3, 4],
+      2: [4],
+      3: [5],
+      4: [5],
+      5: [6],
+      6: []
+    }
+  },
+  {
+    key: "cycle",
+    name: "With a cycle (blocked)",
+    verts: [0, 1, 2, 3, 4, 5],
+    pos: { 0: [80, 170], 1: [200, 170], 2: [320, 170], 3: [400, 90], 4: [505, 170], 5: [400, 250] },
+    adj: {
+      0: [1],
+      1: [2],
+      2: [],
+      3: [4],
+      4: [5],
+      5: [3]
+    }
+  }
+];
+
+function buildSteps(g) {
+  var n = g.verts.length;
+  var steps = [];
+  var inD = new Array(n).fill(0);
+  var tsort = new Array(n).fill(null);
+  var first = 0;
+  var t = 0;
+
+  var base = function () { return { inD: inD.slice(), tsort: tsort.slice(), first: first, t: t }; };
+  var push = function (step) {
+    var s = base();
+    Object.assign(s, step);
+    steps.push(s);
+  };
+
+  push({
+    kind: "init",
+    lines: [4, 4],
+    hl: {},
+    desc: "Initialize the in-degree array: inD[i] = 0 for every vertex i."
+  });
+  for (var i = 0; i < n; i++) {
+    var adjList = g.adj[i];
+    for (var j = 0; j < adjList.length; j++) {
+      var dest = adjList[j];
+      inD[dest] += 1;
+      push({
+        kind: "count",
+        lines: [6, 8],
+        hl: { edge: [i, dest], v: i, cell: dest },
+        desc: "g[" + i + "]: edge " + i + " \u2192 " + dest + ": inD[" + dest + "]++ (now " + inD[dest] + ")."
+      });
+    }
+  }
+  push({
+    kind: "computed",
+    lines: [20, 20],
+    hl: {},
+    desc: "inDegrees returns: each inD[v] now counts how many edges enter v."
+  });
+  push({
+    kind: "initq",
+    lines: [22, 22],
+    hl: {},
+    desc: "first = t = 0: the waiting queue (the segment tsort[first..t-1]) is empty."
+  });
+  for (var v = 0; v < n; v++) {
+    if (inD[v] === 0) {
+      tsort[t++] = v;
+      push({
+        kind: "enqueue",
+        lines: [23, 24],
+        hl: { v: v, cell: v, slot: t - 1 },
+        desc: "inD[" + v + "] == 0: tsort[t++] = " + v + ". Vertex " + v + " enters the queue."
+      });
+    } else {
+      push({
+        kind: "skip",
+        lines: [23, 23],
+        hl: { v: v, cell: v },
+        desc: "inD[" + v + "] = " + inD[v] + " (nonzero): vertex " + v + " is not enqueued yet."
+      });
+    }
+  }
+  while (first !== t) {
+    var v2 = tsort[first];
+    first += 1;
+    push({
+      kind: "dequeue",
+      lines: [27, 27],
+      hl: { v: v2, slot: first - 1 },
+      desc: "v = tsort[first++] = " + v2 + ": vertex " + v2 + " leaves the queue and takes position " + (first - 1) + " of the topological order."
+    });
+    var adjV = g.adj[v2];
+    for (var k = 0; k < adjV.length; k++) {
+      var d = adjV[k];
+      inD[d] -= 1;
+      if (inD[d] === 0) {
+        tsort[t++] = d;
+        push({
+          kind: "decZero",
+          lines: [28, 29],
+          hl: { edge: [v2, d], v: v2, cell: d, slot: t - 1 },
+          desc: "Edge " + v2 + " \u2192 " + d + ": --inD[" + d + "] gives 0, so tsort[t++] = " + d + ". Vertex " + d + " enters the queue."
+        });
+      } else {
+        push({
+          kind: "dec",
+          lines: [28, 29],
+          hl: { edge: [v2, d], v: v2, cell: d },
+          desc: "Edge " + v2 + " \u2192 " + d + ": --inD[" + d + "] gives " + inD[d] + " (nonzero): " + d + " does not enter the queue yet."
+        });
+      }
+    }
+  }
+  push({
+    kind: "exit",
+    lines: [26, 26],
+    hl: {},
+    desc: "first == t: the queue is empty, so the while loop ends."
+  });
+  if (first === n) {
+    push({
+      kind: "ok",
+      lines: [32, 32],
+      hl: {},
+      desc: "first = " + first + " = n: every vertex was placed in tsort, which is a topological ordering. Return first != n, i.e. 0."
+    });
+  } else {
+    var left = [];
+    for (var q = 0; q < n; q++) if (tsort.indexOf(g.verts[q]) === -1) left.push(g.verts[q]);
+    push({
+      kind: "cycle",
+      lines: [32, 32],
+      hl: {},
+      desc: "first = " + first + " but n = " + n + ": vertices " + left.join(", ") + " were never enqueued, because they lie on a cycle. Return first != n, i.e. 1."
+    });
+  }
+  return steps;
+}
+/*PURE-END*/
+
+// ----- Rendering (plain DOM, no dependencies) -----
+var state = { gi: 0, idx: 0, playing: false, speed: 1 };
+var stepsCache = {};
+function getSteps(gi) {
+  if (!stepsCache[gi]) stepsCache[gi] = buildSteps(GRAPHS[gi]);
+  return stepsCache[gi];
+}
+
+function esc(t) {
+  return String(t)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function edgesOf(g) {
+  var list = [];
+  for (var i = 0; i < g.verts.length; i++) {
+    var v = g.verts[i];
+    for (var j = 0; j < g.adj[v].length; j++) list.push({ a: v, b: g.adj[v][j] });
+  }
+  return list;
+}
+
+function statOf(s, v) {
+  var pos = s.tsort.indexOf(v);
+  if (pos === -1) return "waiting";
+  return pos < s.first ? "done" : "queue";
+}
+
+var STATUS_COLOR = { done: "#16a34a", queue: "#f59e0b", waiting: "#e5e7eb" };
+var STATUS_TEXT = { done: "#ffffff", queue: "#ffffff", waiting: "#6b7280" };
+var STATUS_LABEL = { done: "#15803d", queue: "#b45309", waiting: "#9ca3af" };
+var STATUS_NAME = { done: "IN OT", queue: "QUEUE", waiting: "WAITING" };
+
+function svgMarkup(g, s) {
+  var edges = edgesOf(g);
+  var out = '<svg class="graph" viewBox="0 0 540 340" xmlns="http://www.w3.org/2000/svg">';
+  out += '<defs>';
+  out += '<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#9ca3af"/></marker>';
+  out += '<marker id="arrHl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#2563eb"/></marker>';
+  out += '<marker id="arrDone" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#6ee7b7"/></marker>';
+  out += '</defs>';
+  for (var i = 0; i < edges.length; i++) {
+    var e = edges[i];
+    var pa = g.pos[e.a], pb = g.pos[e.b];
+    var dx = pb[0] - pa[0], dy = pb[1] - pa[1];
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var x1 = pa[0] + ux * 20, y1 = pa[1] + uy * 20;
+    var x2 = pb[0] - ux * 23, y2 = pb[1] - uy * 23;
+    var isHl = s.hl.edge && s.hl.edge[0] === e.a && s.hl.edge[1] === e.b;
+    var srcDone = statOf(s, e.a) === "done";
+    var stroke = "#cbd5e1", width = 2, marker = "url(#arr)";
+    if (srcDone) { stroke = "#6ee7b7"; width = 2.5; marker = "url(#arrDone)"; }
+    if (isHl) { stroke = "#2563eb"; width = 4; marker = "url(#arrHl)"; }
+    out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 +
+      '" stroke="' + stroke + '" stroke-width="' + width + '" marker-end="' + marker + '" stroke-linecap="round"/>';
+  }
+  for (var vi = 0; vi < g.verts.length; vi++) {
+    var v = g.verts[vi];
+    var c = g.pos[v];
+    var stat = statOf(s, v);
+    var isV = s.hl.v === v;
+    if (isV) out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="23" fill="none" stroke="#2563eb" stroke-width="3"/>';
+    out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="17" fill="' + STATUS_COLOR[stat] + '" stroke="#ffffff" stroke-width="2"/>';
+    out += '<text x="' + c[0] + '" y="' + c[1] + '" text-anchor="middle" dy="0.35em" font-size="14" font-weight="700" fill="' + STATUS_TEXT[stat] + '">' + v + '</text>';
+    out += '<text x="' + c[0] + '" y="' + (c[1] + 31) + '" text-anchor="middle" font-size="9" font-weight="700" fill="' + STATUS_LABEL[stat] + '">' + STATUS_NAME[stat] + '</text>';
+  }
+  out += '</svg>';
+  return out;
+}
+
+function arraysMarkup(g, s) {
+  var out = '<div class="arrays">';
+  out += '<div><h2 class="arrtitle">inD (in-degrees)</h2><div class="arrrow">';
+  for (var i = 0; i < g.verts.length; i++) {
+    var v = g.verts[i];
+    var cls = "cell";
+    if (s.hl.cell === v) {
+      if (s.kind === "count") cls += " hl-blue";
+      else if (s.kind === "dec" || s.kind === "decZero") cls += " hl-purple";
+      else cls += " hl-amber";
+    }
+    out += '<div class="' + cls + '"><div class="idx">' + v + '</div><div class="val' + (s.inD[v] === 0 ? " zero" : "") + '">' + s.inD[v] + '</div></div>';
+  }
+  out += '</div></div>';
+  out += '<div><h2 class="arrtitle">tsort (OT under construction; queue = tsort[first..t-1])</h2><div class="arrrow">';
+  for (var j = 0; j < g.verts.length; j++) {
+    var cls2 = "slot";
+    if (j >= s.first && j < s.t) cls2 += " queue";
+    else if (j < s.first) cls2 += " done";
+    if (s.hl.slot === j) cls2 += " hlslot";
+    out += '<div class="' + cls2 + '">' + (s.tsort[j] === null ? "" : s.tsort[j]) + '</div>';
+  }
+  out += '</div><div class="arrrow" style="margin-top:4px">';
+  for (var k = 0; k < g.verts.length; k++) {
+    var both = s.first === s.t;
+    var label = both && k === s.first ? "first=t" : k === s.first ? "first" : k === s.t ? "t" : "";
+    out += '<div class="ptr">' + label + '</div>';
+  }
+  out += '</div></div>';
+  out += '</div>';
+  return out;
+}
+
+function codePanel(s) {
+  var out = '<div class="code">';
+  for (var i = 0; i < CODE.length; i++) {
+    var active = i >= s.lines[0] && i <= s.lines[1];
+    out += '<div class="codeline' + (active ? ' active"' : '"') + '>';
+    out += '<span class="ln">' + (i + 1) + '</span>';
+    out += '<span class="cl">' + esc(CODE[i] || " ") + '</span>';
+    out += '</div>';
+  }
+  return out + '</div>';
+}
+
+function render() {
+  var g = GRAPHS[state.gi];
+  var steps = getSteps(state.gi);
+  var idx = Math.min(state.idx, steps.length - 1);
+  var s = steps[idx];
+  var app = document.getElementById("app");
+
+  var html = '';
+  html += '<div><h1>Kahn&#39;s algorithm for topological sorting</h1>';
+  html += '<p class="sub">In-degree counting, and a queue that lives inside tsort between indices first and t-1. Keyboard: &#8592; / &#8594; to step, space to play/pause.</p></div>';
+
+  html += '<div class="row">';
+  for (var i = 0; i < GRAPHS.length; i++) {
+    html += '<button class="btn' + (i === state.gi ? ' dark' : '') + '" onclick="setGraph(' + i + ')">' + esc(GRAPHS[i].name) + '</button>';
+  }
+  html += '<div class="spacer"></div>';
+  html += '<label class="lab">Speed <select onchange="setSpeed(this.value)">';
+  var speeds = [0.5, 1, 2, 4];
+  for (i = 0; i < speeds.length; i++) {
+    html += '<option value="' + speeds[i] + '"' + (speeds[i] === state.speed ? ' selected' : '') + '>' + speeds[i] + 'x</option>';
+  }
+  html += '</select></label></div>';
+
+  html += '<div class="row">';
+  html += '<button class="btn" onclick="resetAll()">&#8634; Reset</button>';
+  html += '<button class="btn" onclick="stepBack()">&#9664; Back</button>';
+  html += '<button class="btn primary" onclick="togglePlay()">' + (state.playing ? '&#9208; Pause' : '&#9654; Play') + '</button>';
+  html += '<button class="btn" onclick="stepFwd()">Forward &#9654;</button>';
+  html += '<span class="stepinfo">Step ' + (idx + 1) + ' / ' + steps.length + '</span>';
+  html += '<div class="spacer"></div>';
+  html += '<span class="chip">first = ' + s.first + '</span>';
+  html += '<span class="chip">t = ' + s.t + '</span>';
+  html += '<span class="chip amber">queue = ' + (s.t - s.first) + '</span>';
+  html += '<span class="chip green">OT length = ' + s.first + '</span>';
+  html += '</div>';
+
+  html += '<div class="progress"><div style="width:' + (idx / (steps.length - 1)) * 100 + '%"></div></div>';
+  html += '<div class="narr k-' + s.kind + '">' + esc(s.desc) + '</div>';
+
+  html += '<div class="grid">';
+  html += '<div class="col">';
+  html += '<div class="card">' + svgMarkup(g, s);
+  html += '<div class="legend">';
+  html += '<span><span class="dot" style="background:#16a34a"></span> in the OT (tsort)</span>';
+  html += '<span><span class="dot" style="background:#f59e0b"></span> in the queue</span>';
+  html += '<span><span class="dot unseen" style="background:#e5e7eb"></span> waiting</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#2563eb" stroke-width="4"/></svg> edge being examined</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#6ee7b7" stroke-width="4"/></svg> from a processed vertex</span>';
+  html += '</div></div>';
+  html += '<div class="card">' + arraysMarkup(g, s) + '</div>';
+  html += '</div>';
+
+  html += '<div class="col"><div class="card"><h2 class="cardtitle">inDegrees / topSort_Kahn</h2>' + codePanel(s) + '</div></div>';
+  html += '</div>';
+
+  app.innerHTML = html;
+}
+
+// ----- Controls -----
+var timer = null;
+function schedule() {
+  clearTimeout(timer);
+  if (!state.playing) return;
+  var steps = getSteps(state.gi);
+  if (state.idx >= steps.length - 1) { state.playing = false; render(); return; }
+  timer = setTimeout(function () {
+    state.idx++;
+    render();
+    schedule();
+  }, 2000 / state.speed);
+}
+function togglePlay() {
+  state.playing = !state.playing;
+  render();
+  schedule();
+}
+function stepFwd() {
+  clearTimeout(timer);
+  state.playing = false;
+  var steps = getSteps(state.gi);
+  state.idx = Math.min(state.idx + 1, steps.length - 1);
+  render();
+}
+function stepBack() {
+  clearTimeout(timer);
+  state.playing = false;
+  state.idx = Math.max(state.idx - 1, 0);
+  render();
+}
+function resetAll() {
+  clearTimeout(timer);
+  state.playing = false;
+  state.idx = 0;
+  render();
+}
+function setGraph(i) {
+  clearTimeout(timer);
+  state.gi = i;
+  state.idx = 0;
+  state.playing = false;
+  render();
+}
+function setSpeed(v) {
+  state.speed = Number(v);
+  schedule();
+}
+
+document.addEventListener("keydown", function (e) {
+  if (e.target && (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (e.key === "ArrowRight") stepFwd();
+  else if (e.key === "ArrowLeft") stepBack();
+  else if (e.key === " ") { e.preventDefault(); togglePlay(); }
+});
+
+render();
+</script>
+</body>
+</html>

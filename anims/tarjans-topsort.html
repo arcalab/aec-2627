@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarjan's Topological Sort Animation</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b; background: #f8fafc;
+  }
+  .wrap { max-width: 1152px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 1.25rem; font-weight: 700; margin: 0; color: #0f172a; }
+  .sub { font-size: .85rem; color: #64748b; margin: 4px 0 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .spacer { flex: 1; }
+  .btn {
+    padding: 6px 12px; border-radius: 8px; font-size: .85rem; font-weight: 500;
+    border: none; cursor: pointer; background: #f1f5f9; color: #334155;
+  }
+  .btn:hover { background: #e2e8f0; }
+  .btn.primary { background: #2563eb; color: #fff; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.dark { background: #1e293b; color: #fff; }
+  .btn.dark:hover { background: #0f172a; }
+  select { padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: .85rem; background: #fff; color: #334155; }
+  .lab { font-size: .85rem; color: #64748b; display: inline-flex; align-items: center; gap: 8px; }
+  .chip { font-size: .72rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 4px 8px; border-radius: 6px; background: #f1f5f9; color: #475569; white-space: nowrap; }
+  .chip.green { background: #dcfce7; color: #166534; }
+  .chip.amber { background: #fef3c7; color: #92400e; }
+  .chip.red { background: #fee2e2; color: #991b1b; }
+  .stepinfo { font-size: .85rem; color: #64748b; }
+  .progress { height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+  .progress > div { height: 100%; background: #2563eb; transition: width .15s; }
+  .narr { border-left: 4px solid; border-radius: 0 8px 8px 0; padding: 12px 16px; font-size: .875rem; min-height: 52px; display: flex; align-items: center; }
+  .k-init, .k-resume { border-color: #94a3b8; background: #f8fafc; color: #334155; }
+  .k-outerCall, .k-scan, .k-call { border-color: #60a5fa; background: #eff6ff; color: #1e3a8a; }
+  .k-outerSkip, .k-skipEdge { border-color: #cbd5e1; background: #f8fafc; color: #475569; }
+  .k-enter { border-color: #fbbf24; background: #fffbeb; color: #78350f; }
+  .k-backedge, .k-cycle { border-color: #ef4444; background: #fef2f2; color: #7f1d1d; }
+  .k-finish, .k-ok { border-color: #22c55e; background: #f0fdf4; color: #14532d; }
+  .k-ok { border-color: #16a34a; }
+  .grid { display: grid; gap: 14px; align-items: start; }
+  @media (min-width: 1024px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; padding: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .cardtitle { font-size: .85rem; font-weight: 600; color: #334155; margin: 0 0 8px; }
+  svg.graph { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content center; font-size: .72rem; color: #64748b; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .dot.white { border: 1px solid #cbd5e1; }
+  .arrays { display: flex; flex-direction: column; gap: 12px; }
+  .arrtitle { font-size: .8rem; font-weight: 600; color: #334155; margin: 0 0 6px; }
+  .arrrow { display: flex; gap: 4px; }
+  .slot { width: 44px; height: 40px; border: 1px solid #e2e8f0; border-radius: 6px; text-align: center; line-height: 38px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; font-size: 14px; background: #f8fafc; color: #cbd5e1; }
+  .slot.filled { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .slot.hlslot { outline: 2px solid #2563eb; outline-offset: -1px; }
+  .ptr { width: 44px; text-align: center; font-size: 9px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #1d4ed8; }
+  .stack { display: flex; flex-direction: column; gap: 4px; }
+  .frame { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; padding: 4px 12px; border-radius: 6px; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; }
+  .frame.top { background: #fef3c7; border-color: #fcd34d; color: #92400e; font-weight: 700; }
+  .empty { font-size: .85rem; color: #94a3b8; padding: 4px 0; margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; overflow: auto; max-height: 560px; }
+  .codeline { display: flex; }
+  .codeline.active { background: #e0f2fe; }
+  .ln { width: 28px; flex-shrink: 0; text-align: right; padding-right: 8px; color: #cbd5e1; user-select: none; }
+  .codeline.active .ln { color: #0369a1; font-weight: 700; }
+  .cl { white-space: pre; color: #475569; }
+  .codeline.active .cl { color: #0c4a6e; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+<script>
+/*PURE-START*/
+var CODE = [
+  "int df_visit_tSort (GraphL g, int i, int tsort[])",
+  "{",
+  "    int cycle = 0;",
+  "    struct edge *p;",
+  "    ",
+  "    vis[i] = GRAY;",
+  "    ",
+  "    for (p=g[i]; p && !cycle;  p=p->next) {",
+  "",
+  "        if (vis[p->dest] == GRAY) cycle = 1;",
+  "        else if (vis[p->dest] == WHITE) ",
+  "            cycle = df_visit_tSort  (g, p->dest, tsort);",
+  "        ",
+  "    }",
+  "    ",
+  "    vis[i] = BLACK;",
+  "    ",
+  "    tsort[t--] = i;",
+  "    ",
+  "    return cycle;",
+  "}",
+  "",
+  "",
+  "int topSort_Tarjan (GraphL g, int n, int tsort[])",
+  "{",
+  "    int i, cycle=0;",
+  "    ",
+  "    t = n-1;",
+  "    ",
+  "    for (i=0; i<n; i++) vis[i] = WHITE;",
+  "    ",
+  "    for (i=0; i<n && !cycle; i++)",
+  "        if (vis[i] == WHITE) cycle = df_visit_tSort  (g, i, tsort);",
+  "    ",
+  "    return cycle;",
+  "}"
+];
+
+var GRAPHS = [
+  {
+    key: "classic",
+    name: "Classic DAG (7 vertices)",
+    verts: [0, 1, 2, 3, 4, 5, 6],
+    pos: { 0: [60, 170], 1: [180, 60], 2: [180, 280], 3: [300, 170], 4: [300, 280], 5: [430, 170], 6: [505, 60] },
+    adj: {
+      0: [1, 2],
+      1: [3],
+      2: [3, 4],
+      3: [5],
+      4: [5],
+      5: [6],
+      6: []
+    }
+  },
+  {
+    key: "twosources",
+    name: "Two sources (7 vertices)",
+    verts: [0, 1, 2, 3, 4, 5, 6],
+    pos: { 0: [60, 60], 1: [60, 170], 2: [60, 280], 3: [200, 115], 4: [200, 225], 5: [340, 170], 6: [470, 170] },
+    adj: {
+      0: [3],
+      1: [3, 4],
+      2: [4],
+      3: [5],
+      4: [5],
+      5: [6],
+      6: []
+    }
+  },
+  {
+    key: "cycle",
+    name: "With a cycle (blocked)",
+    verts: [0, 1, 2, 3, 4, 5],
+    pos: { 0: [80, 170], 1: [200, 170], 2: [320, 170], 3: [400, 90], 4: [505, 170], 5: [400, 250] },
+    adj: {
+      0: [1],
+      1: [2],
+      2: [],
+      3: [4],
+      4: [5],
+      5: [3]
+    }
+  }
+];
+
+function buildSteps(g) {
+  var n = g.verts.length;
+  var steps = [];
+  var vis = new Array(n).fill("WHITE");
+  var tsort = new Array(n).fill(null);
+  var t = n - 1;
+  var stack = [];
+  var treeEdges = [];
+  var backEdges = [];
+
+  var base = function () {
+    return {
+      vis: vis.slice(), tsort: tsort.slice(), t: t, stack: stack.slice(),
+      treeEdges: treeEdges.map(function (e) { return e.slice(); }),
+      backEdges: backEdges.map(function (e) { return e.slice(); })
+    };
+  };
+  var push = function (step) {
+    var s = base();
+    Object.assign(s, step);
+    steps.push(s);
+  };
+
+  push({
+    kind: "init",
+    lines: [27, 29],
+    hl: {},
+    desc: "t = n-1 = " + (n - 1) + ": tsort will be filled from the last position backwards. Every vertex starts WHITE."
+  });
+
+  var cycle = 0;
+  for (var i = 0; i < n && !cycle; i++) {
+    if (vis[i] === "WHITE") {
+      push({
+        kind: "outerCall",
+        lines: [31, 32],
+        hl: { v: i },
+        desc: "vis[" + i + "] == WHITE: call df_visit_tSort(g, " + i + ", tsort)."
+      });
+      cycle = visit(i);
+    } else {
+      push({
+        kind: "outerSkip",
+        lines: [31, 31],
+        hl: { v: i },
+        desc: "vis[" + i + "] != WHITE: vertex " + i + " was already visited: skip."
+      });
+    }
+  }
+  if (cycle) {
+    push({
+      kind: "cycle",
+      lines: [34, 34],
+      hl: {},
+      desc: "cycle = 1: the graph contains a cycle, so no topological ordering exists. Return 1."
+    });
+  } else {
+    push({
+      kind: "ok",
+      lines: [34, 34],
+      hl: {},
+      desc: "The outer loop ended with cycle = 0: tsort contains a topological ordering, built backwards by decreasing finishing time. Return 0."
+    });
+  }
+  return steps;
+
+  function visit(v) {
+    stack.push(v);
+    vis[v] = "GRAY";
+    push({
+      kind: "enter",
+      lines: [5, 5],
+      hl: { v: v },
+      desc: "vis[" + v + "] = GRAY: vertex " + v + " enters the DFS (it is now on the recursion stack)."
+    });
+    var cyc = 0;
+    var adjV = g.adj[v];
+    for (var k = 0; k < adjV.length && !cyc; k++) {
+      var dest = adjV[k];
+      push({
+        kind: "scan",
+        lines: [7, 7],
+        hl: { v: v, edge: [v, dest] },
+        desc: "Examine edge " + v + " \u2192 " + dest + "."
+      });
+      if (vis[dest] === "GRAY") {
+        cyc = 1;
+        backEdges.push([v, dest]);
+        push({
+          kind: "backedge",
+          lines: [9, 9],
+          hl: { v: v, edge: [v, dest], red: dest },
+          desc: "vis[" + dest + "] == GRAY: " + dest + " is on the recursion stack: edge " + v + " \u2192 " + dest + " closes a cycle! cycle = 1."
+        });
+        break;
+      } else if (vis[dest] === "WHITE") {
+        treeEdges.push([v, dest]);
+        push({
+          kind: "call",
+          lines: [10, 11],
+          hl: { v: v, edge: [v, dest] },
+          desc: "vis[" + dest + "] == WHITE: recursive call df_visit_tSort(g, " + dest + ", tsort)."
+        });
+        cyc = visit(dest);
+        if (cyc) break;
+        if (k < adjV.length - 1) {
+          push({
+            kind: "resume",
+            lines: [7, 7],
+            hl: { v: v },
+            desc: "The recursive call returned: continue with the next edge of " + v + "."
+          });
+        }
+      } else {
+        push({
+          kind: "skipEdge",
+          lines: [9, 10],
+          hl: { v: v, edge: [v, dest] },
+          desc: "vis[" + dest + "] == BLACK: " + dest + " is already finished: nothing to do."
+        });
+      }
+    }
+    vis[v] = "BLACK";
+    tsort[t] = v;
+    var slot = t;
+    t -= 1;
+    stack.pop();
+    var caller = stack.length === 0 ? "topSort_Tarjan" : "the caller";
+    push({
+      kind: "finish",
+      lines: [15, 19],
+      hl: { v: v, slot: slot },
+      desc: "vis[" + v + "] = BLACK; tsort[t--] = " + v + ": vertex " + v + " is placed at position " + slot + "." + (cyc ? " Return cycle = 1." : " Return to " + caller + ".")
+    });
+    return cyc;
+  }
+}
+/*PURE-END*/
+
+// ----- Rendering (plain DOM, no dependencies) -----
+var state = { gi: 0, idx: 0, playing: false, speed: 1 };
+var stepsCache = {};
+function getSteps(gi) {
+  if (!stepsCache[gi]) stepsCache[gi] = buildSteps(GRAPHS[gi]);
+  return stepsCache[gi];
+}
+
+function esc(t) {
+  return String(t)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function edgesOf(g) {
+  var list = [];
+  for (var i = 0; i < g.verts.length; i++) {
+    var v = g.verts[i];
+    for (var j = 0; j < g.adj[v].length; j++) list.push({ a: v, b: g.adj[v][j] });
+  }
+  return list;
+}
+
+var STATUS_COLOR = { WHITE: "#ffffff", GRAY: "#808080", BLACK: "#111827" };
+var STATUS_TEXT = { WHITE: "#6b7280", GRAY: "#ffffff", BLACK: "#ffffff" };
+var STATUS_LABEL = { WHITE: "#94a3b8", GRAY: "#6b7280", BLACK: "#374151" };
+
+function edgeView(s, e) {
+  var inTree = false, inBack = false, i;
+  for (i = 0; i < s.treeEdges.length; i++) if (s.treeEdges[i][0] === e.a && s.treeEdges[i][1] === e.b) inTree = true;
+  for (i = 0; i < s.backEdges.length; i++) if (s.backEdges[i][0] === e.a && s.backEdges[i][1] === e.b) inBack = true;
+  var isHl = s.hl.edge && s.hl.edge[0] === e.a && s.hl.edge[1] === e.b;
+  var stroke = "#cbd5e1", width = 2, marker = "url(#arr)";
+  if (inBack) { stroke = "#ef4444"; width = 3; marker = "url(#arrRed)"; }
+  if (inTree) { stroke = "#16a34a"; width = 3; marker = "url(#arrDone)"; }
+  if (isHl) {
+    if (s.kind === "backedge") { stroke = "#ef4444"; width = 4; marker = "url(#arrRed)"; }
+    else if (s.kind === "call") { stroke = "#16a34a"; width = 4; marker = "url(#arrDone)"; }
+    else { stroke = "#2563eb"; width = 4; marker = "url(#arrHl)"; }
+  }
+  return { stroke: stroke, width: width, marker: marker };
+}
+
+function svgMarkup(g, s) {
+  var edges = edgesOf(g);
+  var out = '<svg class="graph" viewBox="0 0 540 340" xmlns="http://www.w3.org/2000/svg">';
+  out += '<defs>';
+  out += '<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#9ca3af"/></marker>';
+  out += '<marker id="arrHl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#2563eb"/></marker>';
+  out += '<marker id="arrDone" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#16a34a"/></marker>';
+  out += '<marker id="arrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#ef4444"/></marker>';
+  out += '</defs>';
+  for (var i = 0; i < edges.length; i++) {
+    var e = edges[i];
+    var pa = g.pos[e.a], pb = g.pos[e.b];
+    var dx = pb[0] - pa[0], dy = pb[1] - pa[1];
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var ev = edgeView(s, e);
+    out += '<line x1="' + (pa[0] + ux * 20) + '" y1="' + (pa[1] + uy * 20) + '" x2="' + (pb[0] - ux * 23) + '" y2="' + (pb[1] - uy * 23) +
+      '" stroke="' + ev.stroke + '" stroke-width="' + ev.width + '" marker-end="' + ev.marker + '" stroke-linecap="round"/>';
+  }
+  for (var vi = 0; vi < g.verts.length; vi++) {
+    var v = g.verts[vi];
+    var c = g.pos[v];
+    var stat = s.vis[v];
+    var isV = s.hl.v === v;
+    var isRed = s.hl.red === v;
+    if (isV) out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="23" fill="none" stroke="#2563eb" stroke-width="3"/>';
+    if (isRed) out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="23" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3"/>';
+    out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="17" fill="' + STATUS_COLOR[stat] + '" stroke="' + (stat === "WHITE" ? "#94a3b8" : "#ffffff") + '" stroke-width="2"/>';
+    out += '<text x="' + c[0] + '" y="' + c[1] + '" text-anchor="middle" dy="0.35em" font-size="14" font-weight="700" fill="' + STATUS_TEXT[stat] + '">' + v + '</text>';
+    out += '<text x="' + c[0] + '" y="' + (c[1] + 31) + '" text-anchor="middle" font-size="9" font-weight="700" fill="' + STATUS_LABEL[stat] + '">' + stat + '</text>';
+  }
+  out += '</svg>';
+  return out;
+}
+
+function arraysMarkup(g, s) {
+  var out = '<div class="arrays">';
+  out += '<div><h2 class="arrtitle">tsort (filled backwards: tsort[t--] = i)</h2><div class="arrrow">';
+  for (var j = 0; j < g.verts.length; j++) {
+    var cls = "slot";
+    if (s.tsort[j] !== null) cls += " filled";
+    if (s.hl.slot === j) cls += " hlslot";
+    out += '<div class="' + cls + '">' + (s.tsort[j] === null ? "" : s.tsort[j]) + '</div>';
+  }
+  out += '</div><div class="arrrow" style="margin-top:4px">';
+  for (var k = 0; k < g.verts.length; k++) {
+    out += '<div class="ptr">' + (k === s.t ? "t" : "") + '</div>';
+  }
+  out += '</div></div>';
+  out += '<div><h2 class="arrtitle">recursion stack (df_visit_tSort frames)</h2>';
+  if (s.stack.length === 0) {
+    out += '<p class="empty">empty</p>';
+  } else {
+    out += '<div class="stack">';
+    for (var si = s.stack.length - 1; si >= 0; si--) {
+      out += '<div class="frame' + (si === s.stack.length - 1 ? ' top' : '') + '">df_visit_tSort(g, ' + s.stack[si] + ', tsort)</div>';
+    }
+    out += '</div>';
+  }
+  out += '</div></div>';
+  return out;
+}
+
+function codePanel(s) {
+  var out = '<div class="code">';
+  for (var i = 0; i < CODE.length; i++) {
+    var active = i >= s.lines[0] && i <= s.lines[1];
+    out += '<div class="codeline' + (active ? ' active"' : '"') + '>';
+    out += '<span class="ln">' + (i + 1) + '</span>';
+    out += '<span class="cl">' + esc(CODE[i] || " ") + '</span>';
+    out += '</div>';
+  }
+  return out + '</div>';
+}
+
+function render() {
+  var g = GRAPHS[state.gi];
+  var steps = getSteps(state.gi);
+  var idx = Math.min(state.idx, steps.length - 1);
+  var s = steps[idx];
+  var app = document.getElementById("app");
+  var cycleVal = s.backEdges.length > 0 || s.kind === "cycle" ? 1 : 0;
+
+  var html = '';
+  html += '<div><h1>Tarjan&#39;s algorithm for topological sorting</h1>';
+  html += '<p class="sub">DFS with WHITE/GRAY/BLACK coloring: vertices are placed in tsort by decreasing finishing time, and a GRAY successor reveals a cycle. Keyboard: &#8592; / &#8594; to step, space to play/pause.</p></div>';
+
+  html += '<div class="row">';
+  for (var i = 0; i < GRAPHS.length; i++) {
+    html += '<button class="btn' + (i === state.gi ? ' dark' : '') + '" onclick="setGraph(' + i + ')">' + esc(GRAPHS[i].name) + '</button>';
+  }
+  html += '<div class="spacer"></div>';
+  html += '<label class="lab">Speed <select onchange="setSpeed(this.value)">';
+  var speeds = [0.5, 1, 2, 4];
+  for (i = 0; i < speeds.length; i++) {
+    html += '<option value="' + speeds[i] + '"' + (speeds[i] === state.speed ? ' selected' : '') + '>' + speeds[i] + 'x</option>';
+  }
+  html += '</select></label></div>';
+
+  html += '<div class="row">';
+  html += '<button class="btn" onclick="resetAll()">&#8634; Reset</button>';
+  html += '<button class="btn" onclick="stepBack()">&#9664; Back</button>';
+  html += '<button class="btn primary" onclick="togglePlay()">' + (state.playing ? '&#9208; Pause' : '&#9654; Play') + '</button>';
+  html += '<button class="btn" onclick="stepFwd()">Forward &#9654;</button>';
+  html += '<span class="stepinfo">Step ' + (idx + 1) + ' / ' + steps.length + '</span>';
+  html += '<div class="spacer"></div>';
+  html += '<span class="chip">t = ' + s.t + '</span>';
+  html += '<span class="chip amber">stack depth = ' + s.stack.length + '</span>';
+  html += '<span class="chip' + (cycleVal ? ' red' : '') + '">cycle = ' + cycleVal + '</span>';
+  html += '</div>';
+
+  html += '<div class="progress"><div style="width:' + (idx / (steps.length - 1)) * 100 + '%"></div></div>';
+  html += '<div class="narr k-' + s.kind + '">' + esc(s.desc) + '</div>';
+
+  html += '<div class="grid">';
+  html += '<div class="col">';
+  html += '<div class="card">' + svgMarkup(g, s);
+  html += '<div class="legend">';
+  html += '<span><span class="dot white" style="background:#ffffff"></span> WHITE (not visited)</span>';
+  html += '<span><span class="dot" style="background:#808080"></span> GRAY (on the stack)</span>';
+  html += '<span><span class="dot" style="background:#111827"></span> BLACK (finished, in tsort)</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#16a34a" stroke-width="4"/></svg> tree edge</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#ef4444" stroke-width="4"/></svg> back edge (cycle)</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#2563eb" stroke-width="4"/></svg> edge being examined</span>';
+  html += '</div></div>';
+  html += '<div class="card">' + arraysMarkup(g, s) + '</div>';
+  html += '</div>';
+
+  html += '<div class="col"><div class="card"><h2 class="cardtitle">df_visit_tSort / topSort_Tarjan</h2>' + codePanel(s) + '</div></div>';
+  html += '</div>';
+
+  app.innerHTML = html;
+}
+
+// ----- Controls -----
+var timer = null;
+function schedule() {
+  clearTimeout(timer);
+  if (!state.playing) return;
+  var steps = getSteps(state.gi);
+  if (state.idx >= steps.length - 1) { state.playing = false; render(); return; }
+  timer = setTimeout(function () {
+    state.idx++;
+    render();
+    schedule();
+  }, 2000 / state.speed);
+}
+function togglePlay() {
+  state.playing = !state.playing;
+  render();
+  schedule();
+}
+function stepFwd() {
+  clearTimeout(timer);
+  state.playing = false;
+  var steps = getSteps(state.gi);
+  state.idx = Math.min(state.idx + 1, steps.length - 1);
+  render();
+}
+function stepBack() {
+  clearTimeout(timer);
+  state.playing = false;
+  state.idx = Math.max(state.idx - 1, 0);
+  render();
+}
+function resetAll() {
+  clearTimeout(timer);
+  state.playing = false;
+  state.idx = 0;
+  render();
+}
+function setGraph(i) {
+  clearTimeout(timer);
+  state.gi = i;
+  state.idx = 0;
+  state.playing = false;
+  render();
+}
+function setSpeed(v) {
+  state.speed = Number(v);
+  schedule();
+}
+
+document.addEventListener("keydown", function (e) {
+  if (e.target && (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (e.key === "ArrowRight") stepFwd();
+  else if (e.key === "ArrowLeft") stepBack();
+  else if (e.key === " ") { e.preventDefault(); togglePlay(); }
+});
+
+render();
+</script>
+</body>
+</html>

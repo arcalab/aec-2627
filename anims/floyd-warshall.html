@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floyd-Warshall Animation</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b; background: #f8fafc;
+  }
+  .wrap { max-width: 1152px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 1.25rem; font-weight: 700; margin: 0; color: #0f172a; }
+  .sub { font-size: .85rem; color: #64748b; margin: 4px 0 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .spacer { flex: 1; }
+  .btn {
+    padding: 6px 12px; border-radius: 8px; font-size: .85rem; font-weight: 500;
+    border: none; cursor: pointer; background: #f1f5f9; color: #334155;
+  }
+  .btn:hover { background: #e2e8f0; }
+  .btn.primary { background: #2563eb; color: #fff; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.dark { background: #1e293b; color: #fff; }
+  .btn.dark:hover { background: #0f172a; }
+  select { padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: .85rem; background: #fff; color: #334155; }
+  .lab { font-size: .85rem; color: #64748b; display: inline-flex; align-items: center; gap: 8px; }
+  .chip { font-size: .72rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 4px 8px; border-radius: 6px; background: #f1f5f9; color: #475569; white-space: nowrap; }
+  .chip.green { background: #dcfce7; color: #166534; }
+  .chip.purple { background: #f3e8ff; color: #6b21a8; }
+  .stepinfo { font-size: .85rem; color: #64748b; }
+  .progress { height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+  .progress > div { height: 100%; background: #2563eb; transition: width .15s; }
+  .narr { border-left: 4px solid; border-radius: 0 8px 8px 0; padding: 12px 16px; font-size: .875rem; min-height: 52px; display: flex; align-items: center; }
+  .k-init { border-color: #94a3b8; background: #f8fafc; color: #334155; }
+  .k-kstep { border-color: #c084fc; background: #faf5ff; color: #581c87; }
+  .k-skip, .k-check { border-color: #cbd5e1; background: #f8fafc; color: #475569; }
+  .k-improve { border-color: #22c55e; background: #f0fdf4; color: #14532d; }
+  .k-done { border-color: #16a34a; background: #f0fdf4; color: #14532d; }
+  .k-pathStart { border-color: #60a5fa; background: #eff6ff; color: #1e3a8a; }
+  .k-pathSplit { border-color: #c084fc; background: #faf5ff; color: #581c87; }
+  .k-pathPrint { border-color: #60a5fa; background: #eff6ff; color: #1e3a8a; }
+  .console { margin-top: 10px; background: #0f172a; border-radius: 6px; padding: 8px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85rem; min-height: 2.4rem; display: flex; align-items: center; overflow-x: auto; white-space: nowrap; }
+  .console .dim { color: #64748b; }
+  .console .out { color: #4ade80; }
+  .console .wt { color: #f8fafc; }
+  .k-pathDirect { border-color: #22c55e; background: #f0fdf4; color: #14532d; }
+  .k-pathDone { border-color: #16a34a; background: #f0fdf4; color: #14532d; }
+  .k-pathNone { border-color: #ef4444; background: #fef2f2; color: #7f1d1d; }
+  .recrow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: .85rem; }
+  .recrow label { display: inline-flex; align-items: center; gap: 6px; color: #475569; }
+  .grid { display: grid; gap: 14px; align-items: start; }
+  @media (min-width: 1024px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; padding: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .cardtitle { font-size: .85rem; font-weight: 600; color: #334155; margin: 0 0 8px; }
+  svg.graph { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; font-size: .72rem; color: #64748b; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .ring { width: 12px; height: 12px; border-radius: 50%; display: inline-block; background: #fff; }
+  .mats { display: flex; flex-wrap: wrap; gap: 24px; }
+  .mtitle { font-size: .8rem; font-weight: 600; color: #334155; margin: 0 0 6px; }
+  .mtx { border-collapse: separate; border-spacing: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+  .mtx th { font-weight: 400; color: #94a3b8; padding: 1px 6px; text-align: center; }
+  .mtx th.hi-i { color: #1d4ed8; font-weight: 700; }
+  .mtx th.hi-j { color: #15803d; font-weight: 700; }
+  .mtx th.hi-k { color: #7e22ce; font-weight: 700; }
+  .mtx td { text-align: center; padding: 1px 8px; border-radius: 4px; background: #f8fafc; color: #334155; }
+  .mtx td.op { background: #dbeafe; color: #1e3a8a; }
+  .mtx td.cur { background: #fde68a; color: #92400e; font-weight: 700; }
+  .mtx td.imp { background: #bbf7d0; color: #14532d; font-weight: 700; }
+  .mtx .inf { color: #cbd5e1; }
+  .mtx .diag { color: #94a3b8; }
+  .mtx .pnull { color: #cbd5e1; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; overflow: auto; max-height: 560px; }
+  .codeline { display: flex; }
+  .codeline.active { background: #e0f2fe; }
+  .ln { width: 28px; flex-shrink: 0; text-align: right; padding-right: 8px; color: #cbd5e1; user-select: none; }
+  .codeline.active .ln { color: #0369a1; font-weight: 700; }
+  .cl { white-space: pre; color: #475569; }
+  .codeline.active .cl { color: #0c4a6e; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+<script>
+/*PURE-START*/
+var INF = 999;
+
+var CODE = [
+  "void FloydWarshall (GraphM G, GraphM D, int P[MAX][MAX], int n)",
+  "{",
+  "    int i, j, k;",
+  "    ",
+  "    for (i=0; i<n; i++)",
+  "        for (j=0; j<n; j++) {",
+  "            D[i][j] = G[i][j];",
+  "            P[i][j] = -1;",
+  "        }",
+  "    ",
+  "    for (k=0 ; k<n ; k++)",
+  "        for (i=0 ; i<n ; i++)",
+  "            for (j=0 ; j<n ; j++) {",
+  "                if (D[i][k] + D[k][j] < D[i][j]) {",
+  "                    D[i][j] = D[i][k] + D[k][j];",
+  "                    P[i][j] = k;",
+  "                }",
+  "            }",
+  "}",
+  "",
+  "// Path reconstruction from the P matrix",
+  "void printPath (int P[MAX][MAX], int i, int j) {",
+  "    int k = P[i][j];",
+  "    if (k != -1) {",
+  "        printPath (P, i, k);",
+  "        printf (\"%d \", k);",
+  "        printPath (P, k, j);",
+  "    }",
+  "}",
+  "",
+  "void shortestPath (GraphM D, int P[MAX][MAX], int i, int j) {",
+  "    printf (\"%d \", i);",
+  "    printPath (P, i, j);",
+  "    printf (\"%d \", j);",
+  "    printf (\"(weight %d)\\n\", D[i][j]);",
+  "}"
+];
+
+var GRAPHS = [
+  {
+    key: "classic",
+    name: "Classic (4 vertices)",
+    verts: [0, 1, 2, 3],
+    pos: { 0: [110, 90], 1: [400, 90], 2: [400, 250], 3: [110, 250] },
+    edges: [
+      [0, 1, 2], [0, 3, 8], [1, 2, 3], [1, 3, 7],
+      [2, 3, 1], [3, 2, 2], [3, 1, 1], [3, 0, 3]
+    ]
+  },
+  {
+    key: "negative",
+    name: "Negative edge (4 vertices)",
+    verts: [0, 1, 2, 3],
+    pos: { 0: [110, 90], 1: [400, 90], 2: [400, 250], 3: [110, 250] },
+    edges: [
+      [0, 1, 3], [0, 2, 6], [0, 3, 5],
+      [1, 0, 5], [1, 2, -2], [1, 3, 7],
+      [2, 0, 3], [2, 1, 4], [2, 3, 2],
+      [3, 0, 4], [3, 1, 3], [3, 2, 6]
+    ]
+  },
+  {
+    key: "penta",
+    name: "Larger (5 vertices)",
+    verts: [0, 1, 2, 3, 4],
+    pos: { 0: [270, 55], 1: [455, 190], 2: [385, 325], 3: [155, 325], 4: [85, 190] },
+    edges: [
+      [0, 1, 4], [1, 2, 3], [2, 3, 2], [3, 4, 5], [4, 0, 1],
+      [0, 3, 10], [1, 3, 6], [2, 0, 7]
+    ]
+  }
+];
+
+function buildSteps(g) {
+  var n = g.verts.length;
+  var G = [];
+  for (var gi = 0; gi < n; gi++) {
+    G[gi] = [];
+    for (var gj = 0; gj < n; gj++) G[gi][gj] = gi === gj ? 0 : INF;
+  }
+  for (var e = 0; e < g.edges.length; e++) G[g.edges[e][0]][g.edges[e][1]] = g.edges[e][2];
+  var D = G.map(function (r) { return r.slice(); });
+  var P = [];
+  for (var pi = 0; pi < n; pi++) {
+    P[pi] = [];
+    for (var pj = 0; pj < n; pj++) P[pi][pj] = -1;
+  }
+  var steps = [];
+  var updates = 0;
+
+  var base = function () {
+    return { D: D.map(function (r) { return r.slice(); }), P: P.map(function (r) { return r.slice(); }), updates: updates };
+  };
+  var push = function (step) {
+    var s = base();
+    Object.assign(s, step);
+    steps.push(s);
+  };
+
+  push({
+    kind: "init",
+    lines: [4, 7],
+    hl: {},
+    desc: "Initialization: D = G (direct distances, \u221e where there is no edge) and P[i][j] = -1 for every pair."
+  });
+  for (var k = 0; k < n; k++) {
+    push({
+      kind: "kstep",
+      lines: [10, 10],
+      hl: { k: k },
+      desc: "k = " + k + ": vertex " + k + " may now be used as an intermediate. Every pair (i, j) is re-examined."
+    });
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < n; j++) {
+        var dik = D[i][k], dkj = D[k][j], dij = D[i][j];
+        if (dik >= INF || dkj >= INF) {
+          push({
+            kind: "skip",
+            lines: [13, 13],
+            hl: { k: k, i: i, j: j },
+            desc: "k=" + k + ", i=" + i + ", j=" + j + ": " + (dik >= INF ? "D[" + i + "][" + k + "]" : "D[" + k + "][" + j + "]") + " = \u221e: there is no path through " + k + ": no change."
+          });
+        } else if (dik + dkj < dij) {
+          D[i][j] = dik + dkj;
+          P[i][j] = k;
+          updates += 1;
+          push({
+            kind: "improve",
+            lines: [13, 15],
+            hl: { k: k, i: i, j: j, improved: true },
+            desc: "k=" + k + ", i=" + i + ", j=" + j + ": D[" + i + "][" + k + "] + D[" + k + "][" + j + "] = " + dik + " + " + dkj + " = " + (dik + dkj) + " < " + dij + ": D[" + i + "][" + j + "] = " + (dik + dkj) + " and P[" + i + "][" + j + "] = " + k + "."
+          });
+        } else {
+          push({
+            kind: "check",
+            lines: [13, 13],
+            hl: { k: k, i: i, j: j },
+            desc: "k=" + k + ", i=" + i + ", j=" + j + ": D[" + i + "][" + k + "] + D[" + k + "][" + j + "] = " + dik + " + " + dkj + " = " + (dik + dkj) + " \u2265 " + dij + ": no change."
+          });
+        }
+      }
+    }
+  }
+  push({
+    kind: "done",
+    lines: [18, 18],
+    hl: {},
+    desc: "All rounds are complete (" + updates + " updates in total): D holds the all-pairs shortest distances, and P[i][j] gives the intermediate vertex used to reconstruct each shortest path. You can now reconstruct any path below."
+  });
+  return steps;
+}
+
+// ----- Path reconstruction from the final matrices -----
+function buildPathSteps(g, D, P, s, d, updates) {
+  var steps = [];
+  var segs = [];
+  var out = [];
+  var base = function () {
+    return { D: D.map(function (r) { return r.slice(); }), P: P.map(function (r) { return r.slice(); }), updates: updates, out: out.slice() };
+  };
+  var push = function (step) {
+    var st = base();
+    Object.assign(st, step);
+    steps.push(st);
+  };
+
+  if (s === d) {
+    out.push(s);
+    push({
+      kind: "pathDone",
+      lines: [30, 34],
+      hl: { i: s, j: d, pathEdges: [] },
+      weight: 0,
+      desc: "shortestPath(D, P, " + s + ", " + d + "): the source and the destination coincide: printf prints \"" + s + "\" and the weight D[" + s + "][" + d + "] = 0: the output line is \"" + s + " (weight 0)\". The path is just vertex " + s + "."
+    });
+    return steps;
+  }
+  var w = D[s][d];
+  if (w >= INF) {
+    out.push(s, d);
+    push({
+      kind: "pathNone",
+      lines: [30, 34],
+      hl: { i: s, j: d },
+      weight: INF,
+      desc: "shortestPath(D, P, " + s + ", " + d + "): printf prints \"" + s + " " + d + "\" and the weight: D[" + s + "][" + d + "] = \u221e: there is no path from " + s + " to " + d + "."
+    });
+    return steps;
+  }
+  out.push(s);
+  push({
+    kind: "pathStart",
+    lines: [31, 32],
+    hl: { i: s, j: d },
+    desc: "shortestPath(D, P, " + s + ", " + d + "): printf(\"%d \", " + s + ") prints the source, then printPath reconstructs the path from " + s + " to " + d + ". The weight D[" + s + "][" + d + "] = " + w + " will be printed at the end."
+  });
+  var visit = function (i, j) {
+    var k = P[i][j];
+    if (k === -1) {
+      segs.push([i, j]);
+      push({
+        kind: "pathDirect",
+        lines: [22, 23],
+        hl: { i: i, j: j, recEdge: [i, j] },
+        desc: "printPath(P, " + i + ", " + j + "): P[" + i + "][" + j + "] = -1: no intermediate: this segment is the direct edge " + i + " \u2192 " + j + ". Nothing is printed here: the endpoints are printed by the callers."
+      });
+    } else {
+      push({
+        kind: "pathSplit",
+        lines: [22, 24],
+        hl: { i: i, j: j, k: k },
+        desc: "printPath(P, " + i + ", " + j + "): P[" + i + "][" + j + "] = " + k + ": recurse on (" + i + ", " + k + ") first; " + k + " will be printed in between, then recursion on (" + k + ", " + j + ")."
+      });
+      visit(i, k);
+      out.push(k);
+      push({
+        kind: "pathPrint",
+        lines: [25, 25],
+        hl: { k: k },
+        desc: "printf(\"%d \", " + k + "): " + k + " is printed between the two halves of the path."
+      });
+      visit(k, j);
+    }
+  };
+  visit(s, d);
+  out.push(d);
+  var path = [s];
+  for (var q = 0; q < segs.length; q++) path.push(segs[q][1]);
+  push({
+    kind: "pathDone",
+    lines: [33, 34],
+    hl: { i: s, j: d, pathEdges: segs.map(function (x) { return x.slice(); }) },
+    weight: w,
+    desc: "Back in shortestPath: printf(\"%d \", " + d + ") and printf(\"(weight %d)\", D[" + s + "][" + d + "]) complete the output line: " + out.join(" ") + " (weight " + w + "). The shortest path from " + s + " to " + d + " is " + path.join(" \u2192 ") + "."
+  });
+  return steps;
+}
+/*PURE-END*/
+
+// ----- Rendering (plain DOM, no dependencies) -----
+var state = { gi: 0, idx: 0, playing: false, speed: 1, src: 0, dst: 3, rec: null };
+var stepsCache = {};
+function getSteps(gi) {
+  if (!stepsCache[gi]) stepsCache[gi] = buildSteps(GRAPHS[gi]);
+  return stepsCache[gi];
+}
+function getTotalSteps() {
+  var fw = getSteps(state.gi);
+  return state.rec ? fw.concat(state.rec) : fw;
+}
+
+function esc(t) {
+  return String(t)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function edgesOf(g) {
+  var has = function (a, b) {
+    for (var i = 0; i < g.edges.length; i++) if (g.edges[i][0] === a && g.edges[i][1] === b) return true;
+    return false;
+  };
+  return g.edges.map(function (e) { return { a: e[0], b: e[1], w: e[2], bi: has(e[1], e[0]) }; });
+}
+
+function svgMarkup(g, s) {
+  var hl = s.hl;
+  var hasCur = hl.i !== undefined;
+  var isRec = s.kind.indexOf("path") === 0;
+  var edges = edgesOf(g);
+  var out = '<svg class="graph" viewBox="0 0 540 340" xmlns="http://www.w3.org/2000/svg">';
+  out += '<defs>';
+  out += '<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#9ca3af"/></marker>';
+  out += '<marker id="arrHl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#2563eb"/></marker>';
+  out += '<marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#f59e0b"/></marker>';
+  out += '<marker id="arrGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#16a34a"/></marker>';
+  out += '</defs>';
+  for (var i = 0; i < edges.length; i++) {
+    var e = edges[i];
+    var pa = g.pos[e.a], pb = g.pos[e.b];
+    var dx = pb[0] - pa[0], dy = pb[1] - pa[1];
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var ox = e.bi ? -uy * 7 : 0, oy = e.bi ? ux * 7 : 0;
+    var x1 = pa[0] + ux * 20 + ox, y1 = pa[1] + uy * 20 + oy;
+    var x2 = pb[0] - ux * 23 + ox, y2 = pb[1] - uy * 23 + oy;
+    var stroke = "#cbd5e1", width = 2, marker = "url(#arr)";
+    if (isRec) {
+      if (hl.recEdge && e.a === hl.recEdge[0] && e.b === hl.recEdge[1]) { stroke = "#16a34a"; width = 4; marker = "url(#arrGreen)"; }
+      else if (hl.pathEdges) {
+        for (var pe = 0; pe < hl.pathEdges.length; pe++) {
+          if (hl.pathEdges[pe][0] === e.a && hl.pathEdges[pe][1] === e.b) { stroke = "#16a34a"; width = 4; marker = "url(#arrGreen)"; }
+        }
+      }
+    } else if (hasCur) {
+      if (e.a === hl.i && e.b === hl.k) { stroke = "#2563eb"; width = 3.5; marker = "url(#arrHl)"; }
+      else if (e.a === hl.k && e.b === hl.j) { stroke = "#2563eb"; width = 3.5; marker = "url(#arrHl)"; }
+      else if (e.a === hl.i && e.b === hl.j) { stroke = "#f59e0b"; width = 3.5; marker = "url(#arrAmber)"; }
+    }
+    var lx = (x1 + x2) / 2 - uy * 11, ly = (y1 + y2) / 2 + ux * 11;
+    out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + stroke + '" stroke-width="' + width + '" marker-end="' + marker + '" stroke-linecap="round"/>';
+    out += '<text x="' + lx + '" y="' + ly + '" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#374151" stroke="#ffffff" stroke-width="4" style="paint-order:stroke">' + e.w + '</text>';
+  }
+  for (var vi = 0; vi < g.verts.length; vi++) {
+    var v = g.verts[vi];
+    var c = g.pos[v];
+    var roles = [];
+    if (hasCur && hl.i === v) roles.push("#2563eb");
+    if (hasCur && hl.j === v) roles.push("#16a34a");
+    if (hl.k === v) roles.push("#a855f7");
+    for (var r = 0; r < roles.length; r++) {
+      out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + (23 + r * 5) + '" fill="none" stroke="' + roles[r] + '" stroke-width="3"/>';
+    }
+    out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="17" fill="#e2e8f0" stroke="#ffffff" stroke-width="2"/>';
+    out += '<text x="' + c[0] + '" y="' + c[1] + '" text-anchor="middle" dy="0.35em" font-size="14" font-weight="700" fill="#334155">' + v + '</text>';
+  }
+  out += '</svg>';
+  return out;
+}
+
+function matrixMarkup(g, s, title, data, isD) {
+  var hl = s.hl;
+  var hasCur = hl.i !== undefined;
+  var out = '<table class="mtx"><thead><tr><th>' + title + '</th>';
+  for (var c = 0; c < g.verts.length; c++) {
+    var cc = "";
+    if (hasCur && c === hl.j) cc = " hi-j";
+    else if (hl.k === c) cc = " hi-k";
+    out += '<th' + (cc ? ' class="' + cc.trim() + '"' : '') + '>' + c + '</th>';
+  }
+  out += '</tr></thead><tbody>';
+  for (var r = 0; r < g.verts.length; r++) {
+    var i = g.verts[r];
+    var rc = "";
+    if (hasCur && i === hl.i) rc = " hi-i";
+    else if (hl.k === i) rc = " hi-k";
+    out += '<tr><th' + (rc ? ' class="' + rc.trim() + '"' : '') + '>' + i + '</th>';
+    for (var c2 = 0; c2 < g.verts.length; c2++) {
+      var j = g.verts[c2];
+      var cls = "";
+      if (hasCur && i === hl.i && j === hl.j) cls = hl.improved ? "imp" : "cur";
+      else if (hasCur && ((i === hl.i && j === hl.k) || (i === hl.k && j === hl.j))) cls = "op";
+      var val;
+      if (isD) {
+        var v = data[i][j];
+        val = v >= INF ? '<span class="inf">\u221e</span>' : (i === j ? '<span class="diag">0</span>' : v);
+      } else {
+        val = data[i][j] === -1 ? '<span class="pnull">-1</span>' : data[i][j];
+      }
+      out += '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + val + '</td>';
+    }
+    out += '</tr>';
+  }
+  return out + '</tbody></table>';
+}
+
+function codePanel(s) {
+  var out = '<div class="code">';
+  for (var i = 0; i < CODE.length; i++) {
+    var active = i >= s.lines[0] && i <= s.lines[1];
+    out += '<div class="codeline' + (active ? ' active"' : '"') + '>';
+    out += '<span class="ln">' + (i + 1) + '</span>';
+    out += '<span class="cl">' + esc(CODE[i] || " ") + '</span>';
+    out += '</div>';
+  }
+  return out + '</div>';
+}
+
+function render() {
+  var g = GRAPHS[state.gi];
+  var steps = getTotalSteps();
+  var idx = Math.min(state.idx, steps.length - 1);
+  var s = steps[idx];
+  var hl = s.hl;
+  var isRec = s.kind.indexOf("path") === 0;
+  var app = document.getElementById("app");
+
+  var html = '';
+  html += '<div><h1>Floyd-Warshall all-pairs shortest paths</h1>';
+  html += '<p class="sub">Round k allows vertex k as an intermediate: D[i][j] is compared with D[i][k] + D[k][j], and P[i][j] records the intermediate. Keyboard: &#8592; / &#8594; to step, space to play/pause.</p></div>';
+
+  html += '<div class="row">';
+  for (var i = 0; i < GRAPHS.length; i++) {
+    html += '<button class="btn' + (i === state.gi ? ' dark' : '') + '" onclick="setGraph(' + i + ')">' + esc(GRAPHS[i].name) + '</button>';
+  }
+  html += '<div class="spacer"></div>';
+  html += '<label class="lab">Speed <select onchange="setSpeed(this.value)">';
+  var speeds = [0.5, 1, 2, 4, 8];
+  for (i = 0; i < speeds.length; i++) {
+    html += '<option value="' + speeds[i] + '"' + (speeds[i] === state.speed ? ' selected' : '') + '>' + speeds[i] + 'x</option>';
+  }
+  html += '</select></label></div>';
+
+  html += '<div class="row">';
+  html += '<button class="btn" onclick="resetAll()">&#8634; Reset</button>';
+  html += '<button class="btn" onclick="stepBack()">&#9664; Back</button>';
+  html += '<button class="btn primary" onclick="togglePlay()">' + (state.playing ? '&#9208; Pause' : '&#9654; Play') + '</button>';
+  html += '<button class="btn" onclick="stepFwd()">Forward &#9654;</button>';
+  html += '<span class="stepinfo">Step ' + (idx + 1) + ' / ' + steps.length + '</span>';
+  html += '<div class="spacer"></div>';
+  if (isRec) {
+    html += '<span class="chip green">path reconstruction</span>';
+  } else {
+    html += '<span class="chip purple">k = ' + (hl.k !== undefined ? hl.k : "-") + '</span>';
+  }
+  if (hl.i !== undefined) {
+    html += '<span class="chip">pair (i, j) = (' + hl.i + ', ' + hl.j + ')</span>';
+  }
+  html += '<span class="chip green">updates = ' + s.updates + '</span>';
+  html += '</div>';
+
+  html += '<div class="progress"><div style="width:' + (idx / (steps.length - 1)) * 100 + '%"></div></div>';
+  html += '<div class="narr k-' + s.kind + '">' + esc(s.desc) + '</div>';
+
+  html += '<div class="grid">';
+  html += '<div class="col">';
+  html += '<div class="card">' + svgMarkup(g, s);
+  html += '<div class="legend">';
+  html += '<span><span class="ring" style="border:3px solid #2563eb"></span> i (source)</span>';
+  html += '<span><span class="ring" style="border:3px solid #16a34a"></span> j (target)</span>';
+  html += '<span><span class="ring" style="border:3px solid #a855f7"></span> k (intermediate)</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#2563eb" stroke-width="4"/></svg> edges of the via-k path</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#f59e0b" stroke-width="4"/></svg> direct edge (i, j)</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#16a34a" stroke-width="4"/></svg> reconstructed path segment</span>';
+  html += '</div></div>';
+  html += '<div class="card"><div class="mats">';
+  html += '<div><h2 class="mtitle">D (distances)</h2>' + matrixMarkup(g, s, "D", s.D, true) + '</div>';
+  html += '<div><h2 class="mtitle">P (intermediates)</h2>' + matrixMarkup(g, s, "P", s.P, false) + '</div>';
+  html += '</div></div>';
+  html += '<div class="card"><h2 class="cardtitle">Path reconstruction (uses the final D and P)</h2>';
+  html += '<div class="recrow">';
+  html += '<label>from <select onchange="setSrc(this.value)">';
+  for (var rv = 0; rv < g.verts.length; rv++) {
+    html += '<option value="' + g.verts[rv] + '"' + (g.verts[rv] === state.src ? ' selected' : '') + '>' + g.verts[rv] + '</option>';
+  }
+  html += '</select></label>';
+  html += '<label>to <select onchange="setDst(this.value)">';
+  for (var rv2 = 0; rv2 < g.verts.length; rv2++) {
+    html += '<option value="' + g.verts[rv2] + '"' + (g.verts[rv2] === state.dst ? ' selected' : '') + '>' + g.verts[rv2] + '</option>';
+  }
+  html += '</select></label>';
+  html += '<button class="btn primary" onclick="showPath()">Show path</button>';
+  if (state.rec) {
+    html += '<button class="btn" onclick="clearPath()">Clear</button>';
+  }
+  html += '</div>';
+  var cfin = state.rec ? state.rec[state.rec.length - 1] : null;
+  var cst = isRec ? s : cfin;
+  html += '<div class="console">';
+  if (!cst) {
+    html += '<span class="dim">&gt; choose a source and a destination, then press Show path</span>';
+  } else {
+    var cdone = cst.kind === "pathDone" || cst.kind === "pathNone";
+    html += '<span class="dim">&gt; </span><span class="out">' + cst.out.join(" ") + '</span>';
+    if (cdone) {
+      html += ' <span class="wt">(weight ' + (cst.weight >= INF ? "\u221e" : cst.weight) + ')</span>';
+    } else {
+      html += '<span class="out">_</span>';
+    }
+  }
+  html += '</div>';
+  html += '<p style="font-size:.72rem;color:#94a3b8;margin:8px 0 0">The reconstruction is appended to the timeline after the algorithm: printPath splits each pair at P[i][j] until it reaches direct edges. The console shows what printf prints, step by step.</p>';
+  html += '</div>';
+  html += '</div>';
+
+  html += '<div class="col"><div class="card"><h2 class="cardtitle">FloydWarshall / shortestPath</h2>' + codePanel(s) + '</div></div>';
+  html += '</div>';
+
+  app.innerHTML = html;
+}
+
+// ----- Controls -----
+var timer = null;
+function schedule() {
+  clearTimeout(timer);
+  if (!state.playing) return;
+  var steps = getTotalSteps();
+  if (state.idx >= steps.length - 1) { state.playing = false; render(); return; }
+  timer = setTimeout(function () {
+    state.idx++;
+    render();
+    schedule();
+  }, 2000 / state.speed);
+}
+function togglePlay() {
+  state.playing = !state.playing;
+  render();
+  schedule();
+}
+function stepFwd() {
+  clearTimeout(timer);
+  state.playing = false;
+  var steps = getTotalSteps();
+  state.idx = Math.min(state.idx + 1, steps.length - 1);
+  render();
+}
+function stepBack() {
+  clearTimeout(timer);
+  state.playing = false;
+  state.idx = Math.max(state.idx - 1, 0);
+  render();
+}
+function resetAll() {
+  clearTimeout(timer);
+  state.playing = false;
+  state.idx = 0;
+  render();
+}
+function setGraph(i) {
+  clearTimeout(timer);
+  state.gi = i;
+  state.idx = 0;
+  state.playing = false;
+  state.src = 0;
+  state.dst = GRAPHS[i].verts.length - 1;
+  state.rec = null;
+  render();
+}
+function setSpeed(v) {
+  state.speed = Number(v);
+  schedule();
+}
+function setSrc(v) {
+  state.src = Number(v);
+  state.rec = null;
+  render();
+}
+function setDst(v) {
+  state.dst = Number(v);
+  state.rec = null;
+  render();
+}
+function showPath() {
+  var fw = getSteps(state.gi);
+  var last = fw[fw.length - 1];
+  state.rec = buildPathSteps(GRAPHS[state.gi], last.D, last.P, state.src, state.dst, last.updates);
+  state.idx = fw.length;
+  state.playing = true;
+  render();
+  schedule();
+}
+function clearPath() {
+  state.rec = null;
+  render();
+}
+
+document.addEventListener("keydown", function (e) {
+  if (e.target && (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (e.key === "ArrowRight") stepFwd();
+  else if (e.key === "ArrowLeft") stepBack();
+  else if (e.key === " ") { e.preventDefault(); togglePlay(); }
+});
+
+render();
+</script>
+</body>
+</html>
