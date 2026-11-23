@@ -82,6 +82,9 @@ O exame de recurso será no dia 28 Jan.
 * [Counting Sort — passo a passo](./anims/counting-sort.html)
 * [Torres de Hanói — 4 discos, solução óptima em 15 movimentos](./anims/towers-of-hanoi.html)
 * [Heapsort — passo a passo (min-heap)](./anims/heapsort.html)
+* [AVLs](./anims/avl-tree-interactive.html)
+* [Hash tables - Chaining](./anims/chaining-interactive.html)
+* [Hash tables - Open addressing](./anims/open-addressing-flexible.html)
 
 ### Notas JBB
 

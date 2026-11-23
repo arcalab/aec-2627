@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AVL Trees — Interactive Simulator</title>
+<style>
+  :root { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color:#172033; background:#f4f7fb; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:22px; }
+  main { max-width:1250px; margin:0 auto; }
+  h1 { font-size:1.45rem; margin:0 0 4px; letter-spacing:-.02em; }
+  .sub { color:#64748b; font-size:.92rem; margin-bottom:17px; }
+  .panel { background:#fff; border:1px solid #e2e8f0; border-radius:13px; padding:15px 17px; margin-bottom:13px; box-shadow:0 1px 3px rgba(15,23,42,.045); }
+  .panel-head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .label { font-size:.77rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:.055em; }
+  .phase { display:inline-flex; align-items:center; background:#e0e7ff; color:#3730a3; padding:4px 10px; border-radius:999px; font-size:.75rem; font-weight:800; }
+  .narr { min-height:43px; line-height:1.48; color:#263449; }
+  .narr strong { color:#b45309; }
+  .narr code { background:#f1f5f9; padding:1px 5px; border-radius:4px; }
+  .tree-wrap { overflow:auto; min-height:310px; border:1px dashed #dbe3ee; border-radius:10px; background:linear-gradient(#fbfdff,#fff); padding:8px; }
+  svg { display:block; margin:0 auto; }
+  .edge { stroke:#94a3b8; stroke-width:2.1; fill:none; }
+  .edge.path { stroke:#f59e0b; stroke-width:3.5; }
+  .node circle { fill:#e8f1fb; stroke:#4b83b7; stroke-width:2; }
+  .node text.key { font-size:15px; font-weight:800; fill:#16324f; text-anchor:middle; dominant-baseline:central; }
+  .node text.meta { font-size:10px; fill:#64748b; text-anchor:middle; }
+  .node.path circle { fill:#fff2cc; stroke:#d97706; stroke-width:3; }
+  .node.active circle { fill:#fbbf24; stroke:#b45309; stroke-width:3.5; }
+  .node.rotation circle { fill:#dbeafe; stroke:#2563eb; stroke-width:3.5; }
+  .node.found circle { fill:#d1fae5; stroke:#059669; stroke-width:3.5; }
+  .node.deleted circle { fill:#fee2e2; stroke:#dc2626; stroke-width:3.5; }
+  .rotation-caption { font-size:12px; font-weight:850; fill:#1d4ed8; text-anchor:middle; letter-spacing:.06em; }
+  .empty { color:#94a3b8; text-align:center; padding:105px 10px; font-size:.95rem; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; color:#64748b; font-size:.76rem; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px; border:1px solid #94a3b8; }
+  .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button, select, input, textarea { font:inherit; }
+  button { border:0; border-radius:8px; padding:8px 13px; background:#0ea5e9; color:white; font-weight:700; cursor:pointer; }
+  button:hover { background:#0284c7; }
+  button.secondary { background:#e2e8f0; color:#334155; }
+  button.secondary:hover { background:#cbd5e1; }
+  button:disabled { opacity:.42; cursor:not-allowed; }
+  textarea { width:100%; min-height:66px; resize:vertical; padding:10px 12px; border:1px solid #cbd5e1; border-radius:9px; color:#172033; background:#fff; }
+  textarea:focus, select:focus { outline:2px solid #7dd3fc; border-color:#0ea5e9; }
+  select { border:1px solid #cbd5e1; border-radius:8px; padding:7px 9px; background:white; color:#172033; }
+  .field-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .field-row label { color:#475569; font-size:.83rem; font-weight:650; }
+  input[type=range] { width:125px; vertical-align:middle; }
+  .hint { color:#64748b; font-size:.8rem; line-height:1.4; margin-top:7px; }
+  .op-list { display:flex; gap:6px; flex-wrap:wrap; }
+  .op-chip { border:1px solid #dbe3ee; color:#64748b; border-radius:7px; padding:4px 8px; font-size:.78rem; font-weight:750; background:#f8fafc; }
+  .op-chip.current { border-color:#f59e0b; color:#92400e; background:#fffbeb; }
+  .op-chip.done { border-color:#86efac; color:#166534; background:#f0fdf4; }
+  .mini { color:#64748b; font-size:.78rem; }
+  .stats { display:flex; flex-wrap:wrap; gap:8px; }
+  .stat { background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:7px 10px; font-size:.8rem; color:#475569; }
+  .stat b { color:#172033; }
+  .error { color:#b91c1c; font-size:.84rem; min-height:20px; margin-top:6px; }
+  .two-col { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(250px,.7fr); gap:13px; }
+  .rotation-box { background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:10px 12px; font-size:.83rem; color:#475569; }
+  .rotation-box b { color:#1e293b; }
+  @media (max-width:760px) { body{padding:12px;} .two-col{grid-template-columns:1fr;} .panel{padding:13px;} }
+</style>
+</head>
+<body>
+<main>
+  <h1>AVL Trees — step by step</h1>
+  <div class="sub">Explore insertion, deletion, searching, heights, balance factors and rotations in a self-balancing binary search tree.</div>
+
+  <section class="panel">
+    <div class="panel-head"><span class="phase" id="phase">Setup</span><span class="mini" id="progress">Step 1</span></div>
+    <div class="narr" id="narr"></div>
+  </section>
+
+  <div class="two-col">
+    <section class="panel">
+      <div class="panel-head"><span class="label">AVL tree</span><span class="mini" id="treeInfo">Empty tree</span></div>
+      <div class="tree-wrap" id="treeWrap"><div class="empty">The tree is empty. Insert a key to begin.</div></div>
+      <div class="legend">
+        <span><i class="dot" style="background:#e8f1fb;border-color:#4b83b7"></i>Normal node</span>
+        <span><i class="dot" style="background:#fff2cc;border-color:#d97706"></i>Search path</span>
+        <span><i class="dot" style="background:#fbbf24;border-color:#b45309"></i>Current node</span>
+        <span><i class="dot" style="background:#dbeafe;border-color:#2563eb"></i>Rotation</span>
+        <span><i class="dot" style="background:#d1fae5;border-color:#059669"></i>Found</span>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><span class="label">Tree properties</span></div>
+      <div class="stats" id="stats"></div>
+      <div style="height:12px"></div>
+      <div class="rotation-box" id="rotationInfo"><b>Balance factor (BF)</b><br>BF(node) = height(left subtree) − height(right subtree).<br><br>An AVL tree maintains −1 ≤ BF ≤ 1 at every node.</div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><span class="label">Operation sequence</span><span class="mini">Use non-negative integer keys</span></div>
+    <textarea id="opsInput" spellcheck="false">+30, +20, +10, +40, +50, +25, +27, -10, ?27, -30</textarea>
+    <div class="hint">Format: <b>+k</b> inserts key k, <b>-k</b> deletes one occurrence of k, and <b>?k</b> searches for k. Separate operations with commas, spaces or new lines. Duplicate insertions are counted in the node.</div>
+    <div class="field-row" style="margin-top:11px">
+      <button id="buildBtn">Rebuild sequence</button>
+      <label for="exampleSelect">Examples</label>
+      <select id="exampleSelect">
+        <option value="default">Mixed operations</option>
+        <option value="ll">LL rotation</option>
+        <option value="rr">RR rotation</option>
+        <option value="lr">LR rotation</option>
+        <option value="rl">RL rotation</option>
+        <option value="delete">Deletion and rebalancing</option>
+        <option value="successor">Deletion with two children</option>
+      </select>
+      <button class="secondary" id="loadExampleBtn">Load example</button>
+      <button class="secondary" id="randomBtn">Generate random example</button>
+    </div>
+    <div class="error" id="error"></div>
+    <div class="op-list" id="opList" style="margin-top:8px"></div>
+  </section>
+
+  <section class="panel">
+    <div class="controls">
+      <button id="playBtn">▶ Play</button>
+      <button class="secondary" id="backBtn">◀ Back</button>
+      <button class="secondary" id="stepBtn">Step ▶</button>
+      <button class="secondary" id="resetBtn">Reset</button>
+      <div class="field-row" style="margin-left:auto">
+        <label>Speed <input type="range" id="speed" min="250" max="1800" value="1000" step="100"></label>
+        <span class="mini" id="speedLabel">Normal</span>
+      </div>
+    </div>
+  </section>
+  <div class="hint" style="text-align:center;margin:8px 0 18px">Heights use h(null) = 0 and h(leaf) = 1. Balance factor is left height minus right height.</div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const examples = {
+    default: '+30, +20, +10, +40, +50, +25, +27, -10, ?27, -30',
+    ll: '+30, +20, +10',
+    rr: '+10, +20, +30',
+    lr: '+30, +10, +20',
+    rl: '+10, +30, +20',
+    delete: '+50, +30, +70, +20, +40, +60, +80, +10, -80, -70, -60',
+    successor: '+40, +20, +60, +10, +30, +50, +70, -40'
+  };
+
+  let steps = [];
+  let index = 0;
+  let playing = false;
+  let timer = null;
+  let speed = 1000;
+  let root = null;
+  let operations = [];
+  let builtSource = null;
+  let treeAnimationToken = 0;
+  let animationFrame = 0;
+
+  const height = n => n ? n.height : 0;
+  const balance = n => n ? height(n.left) - height(n.right) : 0;
+  const update = n => { if (n) n.height = 1 + Math.max(height(n.left), height(n.right)); };
+  const clone = n => n ? ({ key:n.key, count:n.count, height:n.height, left:clone(n.left), right:clone(n.right) }) : null;
+
+  function collect(n, arr=[]) { if (n) { arr.push(n); collect(n.left,arr); collect(n.right,arr); } return arr; }
+  function push(phase, message, extra={}) {
+    steps.push({ phase, message, tree:clone(root), path:[...(extra.path||[])], active:extra.active ?? null,
+      focus:[...(extra.focus||[])], found:extra.found ?? null, deleted:extra.deleted ?? null,
+      rotation:extra.rotation || '', rotationType:extra.rotationType || '',
+      rotationStage:extra.rotationStage || '', rotationAction:extra.rotationAction || '',
+      operationIndex:extra.operationIndex ?? null, note:extra.note || '',
+      rotationAnim:extra.rotationAnim || null });
+  }
+
+  function rotationDescription(kind, pivot, promoted, transfer) {
+    const direction = kind === 'right' ? 'right' : 'left';
+    const side = kind === 'right' ? 'right' : 'left';
+    const transferText = transfer === null
+      ? 'There is no middle subtree to transfer.'
+      : `The subtree rooted at <strong>${transfer}</strong> moves from the ${side} child of ${promoted} to the ${kind === 'right' ? 'left' : 'right'} child of ${pivot}.`;
+    return `Rotate ${direction} at <strong>${pivot}</strong>: promote <strong>${promoted}</strong> to the top of this subtree. ${transferText}`;
+  }
+
+  function pushRotation(phase, message, beforeTree, kind, pivot, promoted, transfer, extra={}) {
+    const caseType = extra.rotationType || (kind === 'right' ? 'LL' : 'RR');
+    const stage = extra.rotationStage || 'single';
+    const action = `${kind === 'right' ? 'Right' : 'Left'} rotation at ${pivot}`;
+    const stageLabel = stage === 'single' ? 'single rotation' : `step ${stage}`;
+    const note = `<strong>${caseType} case</strong> · ${stageLabel}. ${rotationDescription(kind, pivot, promoted, transfer)}`;
+    push(phase, message, {
+      ...extra,
+      rotation: `${caseType} case — ${action}`,
+      rotationType:caseType,
+      rotationStage:stage,
+      rotationAction:action,
+      note,
+      focus:[...(extra.focus || []), pivot, promoted, ...(transfer === null ? [] : [transfer])],
+      rotationAnim:{ beforeTree, kind, pivot, promoted, transfer, caseType, stage }
+    });
+  }
+  function link(parent, dir, child) { if (!parent) root = child; else parent[dir] = child; }
+
+  function rotateRight(y) {
+    const x = y.left;
+    const t = x.right;
+    x.right = y;
+    y.left = t;
+    update(y); update(x);
+    return x;
+  }
+  function rotateLeft(x) {
+    const y = x.right;
+    const t = y.left;
+    y.left = x;
+    x.right = t;
+    update(x); update(y);
+    return y;
+  }
+
+  function rebalance(n, parent, dir, cause, path) {
+    update(n);
+    const bf = balance(n);
+    let caseType = null;
+    let plan = '';
+    let focus = [n.key];
+
+    if (bf > 1 || bf < -1) {
+      caseType = bf > 1
+        ? (balance(n.left) >= 0 ? 'LL' : 'LR')
+        : (balance(n.right) <= 0 ? 'RR' : 'RL');
+      if (caseType === 'LL') {
+        plan = `a single <strong>right rotation</strong> at node <strong>${n.key}</strong>`;
+        focus.push(n.left.key);
+      } else if (caseType === 'LR') {
+        plan = `a <strong>left rotation</strong> at its left child <strong>${n.left.key}</strong>, followed by a <strong>right rotation</strong> at <strong>${n.key}</strong>`;
+        focus.push(n.left.key, n.left.right.key);
+      } else if (caseType === 'RR') {
+        plan = `a single <strong>left rotation</strong> at node <strong>${n.key}</strong>`;
+        focus.push(n.right.key);
+      } else {
+        plan = `a <strong>right rotation</strong> at its right child <strong>${n.right.key}</strong>, followed by a <strong>left rotation</strong> at <strong>${n.key}</strong>`;
+        focus.push(n.right.key, n.right.left.key);
+      }
+    }
+
+    const heightMessage = `At node <strong>${n.key}</strong>, update its height to <strong>${n.height}</strong>. Its balance factor is <strong>${bf}</strong> = left height ${height(n.left)} − right height ${height(n.right)}.`;
+    if (caseType) {
+      const direction = caseType === 'LL' ? 'left-left' : caseType === 'LR' ? 'left-right' : caseType === 'RR' ? 'right-right' : 'right-left';
+      push('Update height / balance', `${heightMessage} Detected an <strong>${caseType} (${direction}) case</strong>. The next step will apply ${plan}.`, {
+        path, active:n.key, focus,
+        rotation:`${caseType} case — ${plan.replace(/<[^>]*>/g, '')}`,
+        rotationType:caseType, rotationStage:'planned', rotationAction:plan,
+        note:`The AVL imbalance is ${caseType}. The next step applies: ${plan}.`
+      });
+    } else {
+      push('Update height / balance', heightMessage, {path, active:n.key});
+    }
+
+    if (bf > 1) {
+      if (caseType === 'LR') {
+        const childKey = n.left.key;
+        const promotedKey = n.left.right.key;
+        const transferKey = n.left.right.left ? n.left.right.left.key : null;
+        const beforeTree = clone(root);
+        n.left = rotateLeft(n.left);
+        pushRotation('LR rotation — step 1 of 2', `LR case, step 1 of 2: rotate <strong>left</strong> at the left child <strong>${childKey}</strong>, promoting <strong>${promotedKey}</strong>.`, beforeTree, 'left', childKey, promotedKey, transferKey, {path, rotationType:caseType, rotationStage:'1 of 2'});
+      }
+      const oldKey = n.key;
+      const promotedKey = n.left.key;
+      const transferKey = n.left.right ? n.left.right.key : null;
+      const beforeTree = clone(root);
+      const newTop = rotateRight(n);
+      link(parent, dir, newTop);
+      pushRotation('Rebalance — right rotation', `${caseType} case${caseType === 'LR' ? ', step 2 of 2' : ''}: rotate <strong>right</strong> at <strong>${oldKey}</strong>, promoting <strong>${newTop.key}</strong>. The subtree is balanced again.`, beforeTree, 'right', oldKey, promotedKey, transferKey, {path, rotationType:caseType, rotationStage:caseType === 'LR' ? '2 of 2' : 'single'});
+      return newTop;
+    }
+
+    if (bf < -1) {
+      if (caseType === 'RL') {
+        const childKey = n.right.key;
+        const promotedKey = n.right.left.key;
+        const transferKey = n.right.left.right ? n.right.left.right.key : null;
+        const beforeTree = clone(root);
+        n.right = rotateRight(n.right);
+        pushRotation('RL rotation — step 1 of 2', `RL case, step 1 of 2: rotate <strong>right</strong> at the right child <strong>${childKey}</strong>, promoting <strong>${promotedKey}</strong>.`, beforeTree, 'right', childKey, promotedKey, transferKey, {path, rotationType:caseType, rotationStage:'1 of 2'});
+      }
+      const oldKey = n.key;
+      const promotedKey = n.right.key;
+      const transferKey = n.right.left ? n.right.left.key : null;
+      const beforeTree = clone(root);
+      const newTop = rotateLeft(n);
+      link(parent, dir, newTop);
+      pushRotation('Rebalance — left rotation', `${caseType} case${caseType === 'RL' ? ', step 2 of 2' : ''}: rotate <strong>left</strong> at <strong>${oldKey}</strong>, promoting <strong>${newTop.key}</strong>. The subtree is balanced again.`, beforeTree, 'left', oldKey, promotedKey, transferKey, {path, rotationType:caseType, rotationStage:caseType === 'RL' ? '2 of 2' : 'single'});
+      return newTop;
+    }
+
+    link(parent, dir, n);
+    return n;
+  }
+
+  function insertRec(n, key, parent, dir, path, opIndex) {
+    if (!n) {
+      const leaf = {key, count:1, height:1, left:null, right:null};
+      link(parent,dir,leaf);
+      push('Insert leaf', `The search reaches an empty position. Insert <strong>${key}</strong> here as a new leaf (height 1).`, {path:[...path], active:key, operationIndex:opIndex});
+      return leaf;
+    }
+    path.push(n.key);
+    push('Search insertion position', `Compare <strong>${key}</strong> with <strong>${n.key}</strong>. ${key===n.key?'The key is already present.':key<n.key?`Since ${key} < ${n.key}, continue to the left.`:`Since ${key} > ${n.key}, continue to the right.`}`, {path, active:n.key, operationIndex:opIndex});
+    if (key === n.key) {
+      n.count++;
+      push('Increment multiplicity', `Key <strong>${key}</strong> already exists. Increment its count to <strong>${n.count}</strong>; the tree shape and heights do not change.`, {path, active:key, operationIndex:opIndex});
+      link(parent,dir,n);
+      return n;
+    }
+    if (key < n.key) n.left = insertRec(n.left,key,n,'left',path,opIndex);
+    else n.right = insertRec(n.right,key,n,'right',path,opIndex);
+    return rebalance(n,parent,dir,'insert',path);
+  }
+
+  function removeMin(n, parent, dir, path, opIndex, successorKey) {
+    path.push(n.key);
+    push('Find inorder successor', `To remove the successor <strong>${successorKey}</strong>, follow the left links in the right subtree. Visit <strong>${n.key}</strong>.`, {path, active:n.key, operationIndex:opIndex});
+    if (!n.left) {
+      const replacement = n.right;
+      link(parent,dir,replacement);
+      push('Remove successor node', `The successor <strong>${n.key}</strong> has no left child. Unlink it and promote its right child (if any).`, {path, active:n.key, deleted:n.key, operationIndex:opIndex});
+      return replacement;
+    }
+    n.left = removeMin(n.left,n,'left',path,opIndex,successorKey);
+    return rebalance(n,parent,dir,'delete',path);
+  }
+
+  function deleteRec(n, key, parent, dir, path, opIndex) {
+    if (!n) {
+      push('Key not found', `The search reaches an empty subtree. Key <strong>${key}</strong> is not in the tree, so nothing is deleted.`, {path, operationIndex:opIndex});
+      return null;
+    }
+    path.push(n.key);
+    push('Search key to delete', `Compare <strong>${key}</strong> with <strong>${n.key}</strong>. ${key===n.key?'The key has been found.':key<n.key?`Continue left because ${key} < ${n.key}.`:`Continue right because ${key} > ${n.key}.`}`, {path, active:n.key, operationIndex:opIndex});
+    if (key < n.key) {
+      n.left = deleteRec(n.left,key,n,'left',path,opIndex);
+      return rebalance(n,parent,dir,'delete',path);
+    }
+    if (key > n.key) {
+      n.right = deleteRec(n.right,key,n,'right',path,opIndex);
+      return rebalance(n,parent,dir,'delete',path);
+    }
+
+    if (n.count > 1) {
+      n.count--;
+      push('Decrement multiplicity', `Key <strong>${key}</strong> occurs more than once. Decrement its count to <strong>${n.count}</strong>; no node needs to be removed.`, {path, active:key, operationIndex:opIndex});
+      link(parent,dir,n);
+      return n;
+    }
+    if (!n.left || !n.right) {
+      const child = n.left || n.right;
+      link(parent,dir,child);
+      push('Remove node', `Node <strong>${key}</strong> has ${n.left||n.right?'only one child':'no children'}. Replace it with ${child?`its child <strong>${child.key}</strong>`:'an empty link'}.`, {path, active:key, deleted:key, operationIndex:opIndex});
+      return child;
+    }
+
+    let successor = n.right;
+    while (successor.left) {
+      push('Find inorder successor', `Node <strong>${key}</strong> has two children. Its inorder successor is the smallest key in its right subtree; move from <strong>${successor.key}</strong> to the left.`, {path:[...path,successor.key], active:successor.key, operationIndex:opIndex});
+      successor = successor.left;
+    }
+    const oldKey = n.key;
+    const successorKey = successor.key;
+    n.key = successor.key;
+    n.count = successor.count;
+    n.right = removeMin(n.right,n,'right',path,opIndex,successorKey);
+    push('Replace with successor', `Replace <strong>${oldKey}</strong> with its inorder successor <strong>${successorKey}</strong>, then remove the successor's former node.`, {path, active:successorKey, focus:[oldKey,successorKey], operationIndex:opIndex});
+    return rebalance(n,parent,dir,'delete',path);
+  }
+
+  function search(key, opIndex) {
+    let n = root;
+    const path = [];
+    while (n) {
+      path.push(n.key);
+      push('Search', `Compare <strong>${key}</strong> with <strong>${n.key}</strong>. ${key===n.key?'The key is found!':key<n.key?'Continue to the left subtree.':'Continue to the right subtree.'}`, {path, active:n.key, found:key===n.key?key:null, operationIndex:opIndex});
+      if (key===n.key) {
+        push('Search complete', `Key <strong>${key}</strong> is present${n.count>1?` (count ${n.count})`:''}. The search followed ${path.length} node(s).`, {path, found:key, operationIndex:opIndex});
+        return;
+      }
+      n = key<n.key ? n.left : n.right;
+    }
+    push('Search complete', `Key <strong>${key}</strong> is not in the tree. The search followed ${path.length} node(s) and reached an empty link.`, {path, operationIndex:opIndex});
+  }
+
+  function parseOperations(input) {
+    const parts = input.trim().split(/[\s,;]+/).filter(Boolean);
+    if (!parts.length) throw new Error('Enter at least one operation.');
+    return parts.map((token,i) => {
+      const m = token.match(/^([+?\-])(\d+)$/);
+      if (!m) throw new Error(`Invalid operation "${token}". Use +key, -key or ?key (non-negative integer keys).`);
+      const key = Number(m[2]);
+      if (!Number.isSafeInteger(key) || key > 999999) throw new Error(`Key in "${token}" must be an integer from 0 to 999999.`);
+      return {type:m[1]==='+'?'insert':m[1]==='-'?'delete':'search', key, token};
+    });
+  }
+
+  function randomExample() {
+    // Start with distinct keys so the insertion phase is guaranteed to build
+    // a non-trivial tree and exercise AVL rebalancing.
+    const shuffled = values => {
+      const result = [...values];
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+      return result;
+    };
+    const keyPool = new Set();
+    while (keyPool.size < 9) keyPool.add(10 + Math.floor(Math.random() * 90));
+    const keys = [...keyPool];
+    const insertionOrder = shuffled(keys);
+    const tokens = insertionOrder.map(k => `+${k}`);
+
+    // Occasionally include a duplicate to demonstrate the multiplicity field.
+    const duplicateKey = Math.random() < 0.35 ? keys[Math.floor(Math.random() * keys.length)] : null;
+    if (duplicateKey !== null) tokens.push(`+${duplicateKey}`);
+
+    // Remove two or three distinct keys (not the duplicated one), then add
+    // successful and unsuccessful searches. Shuffle these follow-up actions.
+    const deletable = shuffled(keys.filter(k => k !== duplicateKey));
+    const deleteCount = 2 + Math.floor(Math.random() * 2);
+    const removed = deletable.slice(0, deleteCount);
+    const remaining = keys.filter(k => !removed.includes(k));
+    const presentSearch = remaining[Math.floor(Math.random() * remaining.length)];
+    let absentSearch = 1 + Math.floor(Math.random() * 99);
+    while (keyPool.has(absentSearch)) absentSearch = 1 + Math.floor(Math.random() * 99);
+
+    const followUps = [
+      ...removed.map(k => `-${k}`),
+      `?${presentSearch}`,
+      `?${absentSearch}`
+    ];
+    tokens.push(...shuffled(followUps));
+
+    $('opsInput').value = tokens.join(', ');
+    $('error').textContent = '';
+    build();
+  }
+
+  function build() {
+    stop();
+    $('error').textContent='';
+    try { operations = parseOperations($('opsInput').value); }
+    catch(e) { builtSource=null; $('error').textContent=e.message; return false; }
+    root = null;
+    steps = [];
+    const opNames = {insert:'Insert',delete:'Delete',search:'Search'};
+    push('Setup', `Start with an empty AVL tree. Process ${operations.length} operation(s) in the order shown.`, {});
+    operations.forEach((op,oi) => {
+      const label = `${opNames[op.type]} ${op.key}`;
+      push(`Operation ${oi+1} of ${operations.length}`, `Next operation: <strong>${op.token}</strong> — ${label}.`, {operationIndex:oi});
+      if (op.type==='insert') {
+        root = insertRec(root,op.key,null,null,[],oi);
+        push('Insertion complete', `Insertion of <strong>${op.key}</strong> is complete. Every ancestor on the search path has been checked and rebalanced if necessary.`, {operationIndex:oi, focus:[op.key]});
+      } else if (op.type==='delete') {
+        root = deleteRec(root,op.key,null,null,[],oi);
+        push('Deletion complete', `Deletion of <strong>${op.key}</strong> is complete. Heights have been updated on the path back to the root.`, {operationIndex:oi});
+      } else search(op.key,oi);
+    });
+    const nodes = collect(root,[]).length;
+    push('Done', `All operations completed. The resulting AVL tree contains <strong>${nodes}</strong> distinct key(s). Every node satisfies the AVL balance condition.`, {operationIndex:operations.length-1});
+    index=0;
+    render(steps[0]);
+    renderOperationChips();
+    updateNav();
+    builtSource=$('opsInput').value;
+    return true;
+  }
+
+  function ensureBuilt() {
+    return builtSource === $('opsInput').value || build();
+  }
+
+  function layoutTree(tree) {
+    let counter=0, maxDepth=0;
+    const nodes=[];
+    function walk(n,depth,parent) {
+      if (!n) return;
+      maxDepth=Math.max(maxDepth,depth);
+      walk(n.left,depth+1,n);
+      const x=75+counter*92; counter++;
+      nodes.push({key:n.key,count:n.count,height:n.height,bf:balance(n),depth,x,y:55+depth*108,parent:parent?parent.key:null});
+      walk(n.right,depth+1,n);
+    }
+    walk(tree,0,null);
+    return {nodes,width:Math.max(560,150+Math.max(0,counter-1)*92),height:Math.max(280,120+(maxDepth+1)*108)};
+  }
+
+  function renderTree(s) {
+    const finalLayout=layoutTree(s.tree);
+    const anim=s.rotationAnim;
+    const beforeLayout=anim ? layoutTree(anim.beforeTree) : finalLayout;
+    const nodes=finalLayout.nodes;
+    const width=Math.max(finalLayout.width,beforeLayout.width);
+    const svgHeight=Math.max(finalLayout.height,beforeLayout.height);
+    treeAnimationToken++;
+    const thisAnimation=treeAnimationToken;
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    animationFrame=0;
+    if (!nodes.length) { $('treeWrap').innerHTML='<div class="empty">The tree is empty. Insert a key to begin.</div>'; return; }
+
+    const byKey=new Map(nodes.map(n=>[n.key,n]));
+    const oldByKey=new Map(beforeLayout.nodes.map(n=>[n.key,n]));
+    const pathSet=new Set(s.path);
+    const focusSet=new Set(s.focus);
+    const animated=!!anim;
+    let edges='';
+    const edgeMotion=[];
+    nodes.forEach(n=>{
+      if (n.parent!==null && byKey.has(n.parent)) {
+        const p=byKey.get(n.parent);
+        const oldChild=oldByKey.get(n.key) || n;
+        const oldParent=oldByKey.get(n.parent) || p;
+        const isPath=pathSet.has(n.key)&&pathSet.has(p.key);
+        const from={x1:animated?oldParent.x:p.x, y1:animated?oldParent.y+26:p.y+26,
+          x2:animated?oldChild.x:n.x, y2:animated?oldChild.y-26:n.y-26};
+        const to={x1:p.x, y1:p.y+26, x2:n.x, y2:n.y-26};
+        const edgeId=`edge-${p.key}-${n.key}`;
+        edges+=`<line class="edge ${isPath?'path':''}" id="${edgeId}" x1="${from.x1}" y1="${from.y1}" x2="${from.x2}" y2="${from.y2}" />`;
+        if (animated) edgeMotion.push({id:edgeId,from,to});
+      }
+    });
+
+    let circles='';
+    const nodeMotion=[];
+    nodes.forEach(n=>{
+      let cls='node';
+      if (pathSet.has(n.key)) cls+=' path';
+      if (focusSet.has(n.key)) cls+=' rotation';
+      if (s.active===n.key) cls+=' active';
+      if (s.found===n.key) cls+=' found';
+      if (s.deleted===n.key) cls+=' deleted';
+      const old=oldByKey.get(n.key) || n;
+      const start=animated?`translate(${old.x},${old.y})`:`translate(${n.x},${n.y})`;
+      const nodeId=`node-${n.key}`;
+      circles+=`<g class="${cls}" id="${nodeId}" data-key="${n.key}" transform="${start}">`;
+      circles+=`<circle r="27"></circle><text class="key" y="1">${n.key}${n.count>1?` ×${n.count}`:''}</text><text class="meta" y="43">h=${n.height} · BF=${n.bf}</text></g>`;
+      if (animated) nodeMotion.push({id:nodeId,from:{x:old.x,y:old.y},to:{x:n.x,y:n.y}});
+    });
+
+    const rotationTitle=animated
+      ? `<text x="${width/2}" y="24" class="rotation-caption">${anim.caseType} CASE · ${anim.stage==='single'?'SINGLE':`STEP ${anim.stage}`} · ${anim.kind.toUpperCase()} ROTATION · ${anim.pivot} → ${anim.promoted}</text>`
+      : '';
+    $('treeWrap').innerHTML=`<svg viewBox="0 0 ${width} ${svgHeight}" width="${width}" height="${svgHeight}" role="img" aria-label="AVL tree diagram">${rotationTitle}${edges}${circles}</svg>`;
+
+    if (animated) {
+      const duration=Math.min(900,Math.max(140,Math.round(speed*0.72)));
+      const startTime=performance.now();
+      const ease=t=>1-Math.pow(1-t,3);
+      const lerp=(a,b,t)=>a+(b-a)*t;
+      const frame=now=>{
+        if (thisAnimation!==treeAnimationToken) return;
+        const t=Math.min(1,(now-startTime)/duration);
+        const e=ease(t);
+        nodeMotion.forEach(m=>{
+          const el=document.getElementById(m.id);
+          if (el) el.setAttribute('transform',`translate(${lerp(m.from.x,m.to.x,e)},${lerp(m.from.y,m.to.y,e)})`);
+        });
+        edgeMotion.forEach(m=>{
+          const el=document.getElementById(m.id);
+          if (!el) return;
+          ['x1','y1','x2','y2'].forEach(k=>el.setAttribute(k,lerp(m.from[k],m.to[k],e)));
+        });
+        if (t<1) animationFrame=requestAnimationFrame(frame);
+        else animationFrame=0;
+      };
+      animationFrame=requestAnimationFrame(frame);
+    }
+  }
+
+  function renderStats(tree) {
+    const nodes=collect(tree,[]);
+    const bad=nodes.filter(n=>Math.abs(balance(n))>1).length;
+    const h=height(tree);
+    $('stats').innerHTML=`<div class="stat">Distinct keys: <b>${nodes.length}</b></div><div class="stat">Tree height: <b>${h}</b></div><div class="stat">Occurrences: <b>${nodes.reduce((a,n)=>a+n.count,0)}</b></div><div class="stat">Unbalanced nodes: <b>${bad}</b></div>`;
+    $('treeInfo').textContent=nodes.length?`${nodes.length} node(s) · height ${h}`:'Empty tree';
+  }
+
+  function render(s) {
+    $('phase').textContent=s.phase;
+    $('narr').innerHTML=s.message;
+    $('progress').textContent=`Step ${index+1} of ${steps.length}`;
+    renderTree(s);
+    renderStats(s.tree);
+    if (s.rotation) {
+      const stageText=s.rotationStage==='planned'?'Planned correction':s.rotationStage==='single'?'Single rotation':s.rotationStage?`Rotation ${s.rotationStage}`:'';
+      $('rotationInfo').innerHTML=`<b>${s.rotation}</b>${stageText?`<br><span style="color:#1d4ed8;font-weight:750">${stageText}</span>`:''}<br>${s.note || 'The highlighted nodes show the subtree involved in the rotation. Heights are recomputed after pointer changes.'}<br><br><span style="color:#1d4ed8;font-weight:750">${s.rotationStage==='planned'?'Press Next to watch the rotation happen automatically.':'The nodes and connecting edges move automatically on this step.'}</span>`;
+    } else {
+      $('rotationInfo').innerHTML='<b>Balance factor (BF)</b><br>BF(node) = height(left subtree) − height(right subtree).<br><br>An AVL tree maintains −1 ≤ BF ≤ 1 at every node.';
+    }
+    renderOperationChips(s.operationIndex);
+  }
+
+  function renderOperationChips(current=null) {
+    $('opList').innerHTML=operations.map((op,i)=>`<span class="op-chip ${current===i?'current':current!==null&&i<current?'done':''}">${op.token}</span>`).join('');
+  }
+  function updateNav() {
+    $('backBtn').disabled=index<=0;
+    $('stepBtn').disabled=index>=steps.length-1;
+    $('resetBtn').disabled=index===0&&!playing;
+  }
+  function stop() { playing=false; clearInterval(timer); timer=null; $('playBtn').textContent='▶ Play'; updateNav(); }
+  function advance() { if(index<steps.length-1){ index++; render(steps[index]); updateNav(); } else stop(); }
+  function back() { stop(); if(index>0){index--;render(steps[index]);updateNav();} }
+  function play() {
+    if(playing){stop();return;}
+    if(!ensureBuilt()) return;
+    if(index>=steps.length-1){index=0;render(steps[index]);}
+    playing=true; $('playBtn').textContent='⏸ Pause';
+    timer=setInterval(advance, speed);
+  }
+  function reset() { stop(); index=0; if(steps.length){render(steps[0]);updateNav();} }
+
+  $('buildBtn').addEventListener('click',build);
+  $('playBtn').addEventListener('click',play);
+  $('stepBtn').addEventListener('click',()=>{stop();if(ensureBuilt()) advance();});
+  $('backBtn').addEventListener('click',()=>{stop();if(ensureBuilt()) back();});
+  $('resetBtn').addEventListener('click',reset);
+  $('loadExampleBtn').addEventListener('click',()=>{$('opsInput').value=examples[$('exampleSelect').value];$('error').textContent='';build();});
+  $('randomBtn').addEventListener('click',randomExample);
+  $('opsInput').addEventListener('input',()=>{$('buildBtn').textContent='Rebuild sequence';});
+  $('speed').addEventListener('input',e=>{
+    speed=2100-Number(e.target.value);
+    $('speedLabel').textContent=speed<650?'Fast':speed>1300?'Slow':'Normal';
+    if(playing){stop();play();}
+  });
+  $('opsInput').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')build();});
+
+  build();
+})();
+</script>
+</body>
+</html>
