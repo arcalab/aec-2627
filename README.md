@@ -89,6 +89,7 @@ O exame de recurso será no dia 28 Jan.
 * [AVLs](./anims/avl-tree-interactive.html)
 * [Hash tables - Chaining](./anims/chaining-interactive.html)
 * [Hash tables - Open addressing](./anims/open-addressing-flexible.html)
+* [Algoritmo de Prim — passo a passo](./anims/prims-algorithm.html)
 
 ### Notas JBB
 

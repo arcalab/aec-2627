@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prim's Algorithm (MST) Animation</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b; background: #f8fafc;
+  }
+  .wrap { max-width: 1152px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 1.25rem; font-weight: 700; margin: 0; color: #0f172a; }
+  .sub { font-size: .85rem; color: #64748b; margin: 4px 0 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .spacer { flex: 1; }
+  .btn {
+    padding: 6px 12px; border-radius: 8px; font-size: .85rem; font-weight: 500;
+    border: none; cursor: pointer; background: #f1f5f9; color: #334155;
+  }
+  .btn:hover { background: #e2e8f0; }
+  .btn.primary { background: #2563eb; color: #fff; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.dark { background: #1e293b; color: #fff; }
+  .btn.dark:hover { background: #0f172a; }
+  select { padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: .85rem; background: #fff; color: #334155; }
+  .lab { font-size: .85rem; color: #64748b; display: inline-flex; align-items: center; gap: 8px; }
+  .chip { font-size: .72rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 4px 8px; border-radius: 6px; background: #f1f5f9; color: #475569; white-space: nowrap; }
+  .chip.green { background: #dcfce7; color: #166534; }
+  .stepinfo { font-size: .85rem; color: #64748b; }
+  .progress { height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+  .progress > div { height: 100%; background: #2563eb; transition: width .15s; }
+  .narr { border-left: 4px solid; border-radius: 0 8px 8px 0; padding: 12px 16px; font-size: .875rem; min-height: 52px; display: flex; align-items: center; }
+  .k-init, .k-loop { border-color: #94a3b8; background: #f8fafc; color: #334155; }
+  .k-start, .k-scan { border-color: #60a5fa; background: #eff6ff; color: #1e3a8a; }
+  .k-add { border-color: #fbbf24; background: #fffbeb; color: #78350f; }
+  .k-improve { border-color: #c084fc; background: #faf5ff; color: #581c87; }
+  .k-keep, .k-skip { border-color: #cbd5e1; background: #f8fafc; color: #475569; }
+  .k-select, .k-intree { border-color: #22c55e; background: #f0fdf4; color: #14532d; }
+  .k-done { border-color: #16a34a; background: #f0fdf4; color: #14532d; }
+  .k-blocked { border-color: #ef4444; background: #fef2f2; color: #7f1d1d; }
+  .grid { display: grid; gap: 14px; align-items: start; }
+  @media (min-width: 1024px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; padding: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .cardtitle { font-size: .85rem; font-weight: 600; color: #334155; margin: 0 0 8px; }
+  .cardtitle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cardtitle-row h2 { font-size: .85rem; font-weight: 600; color: #334155; margin: 0; }
+  .hint { font-size: .72rem; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  svg.graph { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; font-size: .72rem; color: #64748b; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .dot.unseen { border: 1px solid #cbd5e1; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  th { text-align: left; font-size: .7rem; color: #94a3b8; font-weight: 500; border-bottom: 1px solid #e2e8f0; padding: 4px 8px 4px 0; }
+  td { padding: 4px 8px 4px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #334155; }
+  tr.selrow td { background: #dcfce7; }
+  tr.yrow td { background: #fef3c7; }
+  td .min-tag { font-size: 10px; color: #16a34a; font-weight: 700; margin-left: 4px; }
+  .empty { font-size: .85rem; color: #94a3b8; padding: 8px 0; margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .counts { margin-top: 8px; padding-top: 8px; border-top: 1px solid #f1f5f9; font-size: .72rem; color: #64748b; display: flex; gap: 16px; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; overflow: auto; max-height: 560px; }
+  .codeline { display: flex; }
+  .codeline.active { background: #e0f2fe; }
+  .ln { width: 28px; flex-shrink: 0; text-align: right; padding-right: 8px; color: #cbd5e1; user-select: none; }
+  .codeline.active .ln { color: #0369a1; font-weight: 700; }
+  .cl { white-space: pre; color: #475569; }
+  .codeline.active .cl { color: #0c4a6e; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+<script>
+/*PURE-START*/
+var ek = function (a, b) { return a < b ? a + "-" + b : b + "-" + a; };
+
+var CODE = [
+  "def mst_Prim(g):",
+  "    fringe = {}",
+  "    parent = {}",
+  "    status = {}",
+  "    for i in g:",
+  "        status[i] = 'UNSEEN'",
+  "    edgeCount = 0",
+  "",
+  "    x = 0",
+  "    status[x] = 'INTREE'",
+  "    parent[x] = -1",
+  "",
+  "    while (edgeCount < len(g)-1):",
+  "        # vertex x has just been added to the tree",
+  "        for y in g[x]:",
+  "            wxy = g[x][y]            # weight of edge (x,y)",
+  "            if status[y] == 'UNSEEN':",
+  "                # add y to fringe with candidate edge (x,y)",
+  "                status[y] = 'FRINGE'",
+  "                parent[y] = x",
+  "                fringe[y] = wxy     # weight of candidate edge",
+  "            elif status[y] == 'FRINGE' and wxy < fringe[y]:",
+  "                # replace candidate edge of y by (x,y)",
+  "                parent[y] = x",
+  "                fringe[y] = wxy     # weight of candidate edge",
+  "",
+  "        # are we blocked? (non-connected graph)",
+  "        if len(fringe) == 0:",
+  "            return False",
+  "",
+  "        # select next candidate edge and vertex;",
+  "        # remove them from fringe and add to tree",
+  "        x = min(fringe, key=lambda x: fringe[x])",
+  "        del fringe[x]",
+  "        status[x] = 'INTREE'",
+  "        edgeCount += 1",
+  "",
+  "    return True"
+];
+
+var GRAPHS = [
+  {
+    key: "classic",
+    name: "Classic (7 vertices)",
+    verts: [0, 1, 2, 3, 4, 5, 6],
+    pos: { 0: [70, 170], 1: [180, 60], 2: [180, 280], 3: [300, 170], 4: [430, 60], 5: [430, 280], 6: [500, 170] },
+    adj: {
+      0: [[1, 4], [2, 1]],
+      1: [[0, 4], [2, 2], [4, 5]],
+      2: [[0, 1], [1, 2], [3, 1], [5, 8]],
+      3: [[2, 1], [5, 2]],
+      4: [[1, 5], [5, 4], [6, 2]],
+      5: [[2, 8], [3, 2], [4, 4], [6, 3]],
+      6: [[4, 2], [5, 3]]
+    }
+  },
+  {
+    key: "improvements",
+    name: "Many improvements (6 vertices)",
+    verts: [0, 1, 2, 3, 4, 5],
+    pos: { 0: [70, 170], 1: [190, 60], 2: [190, 280], 3: [310, 280], 4: [430, 170], 5: [505, 60] },
+    adj: {
+      0: [[1, 7], [2, 9], [3, 6]],
+      1: [[0, 7], [2, 4], [4, 1]],
+      2: [[0, 9], [1, 4], [3, 5], [4, 3]],
+      3: [[0, 6], [2, 5], [4, 7]],
+      4: [[1, 1], [2, 3], [3, 7], [5, 2]],
+      5: [[4, 2]]
+    }
+  },
+  {
+    key: "disconnected",
+    name: "Disconnected (blocked)",
+    verts: [0, 1, 2, 3, 4, 5],
+    pos: { 0: [80, 80], 1: [240, 80], 2: [160, 225], 3: [390, 80], 4: [470, 225], 5: [390, 225] },
+    adj: {
+      0: [[1, 2], [2, 5]],
+      1: [[0, 2], [2, 1]],
+      2: [[0, 5], [1, 1]],
+      3: [[4, 3], [5, 4]],
+      4: [[3, 3], [5, 2]],
+      5: [[3, 4], [4, 2]]
+    }
+  }
+];
+
+function buildSteps(g) {
+  var V = g.verts;
+  var n = V.length;
+  var W = {};
+  for (var wi = 0; wi < V.length; wi++)
+    for (var wj = 0; wj < g.adj[V[wi]].length; wj++) {
+      var pair = g.adj[V[wi]][wj];
+      W[ek(V[wi], pair[0])] = pair[1];
+    }
+
+  var steps = [];
+  var status = {};
+  var parent = {};
+  var fringe = new Map(); // preserves insertion order, like a Python dict
+  for (var si = 0; si < V.length; si++) status[V[si]] = "UNSEEN";
+  var edgeCount = 0;
+  var x = 0;
+
+  var base = function () {
+    var tree = [];
+    for (var i = 0; i < V.length; i++) {
+      var v = V[i];
+      if (status[v] === "INTREE" && parent[v] !== undefined && parent[v] !== -1) tree.push([parent[v], v]);
+    }
+    return {
+      status: Object.assign({}, status),
+      parent: Object.assign({}, parent),
+      fringe: Array.from(fringe.entries()),
+      edgeCount: edgeCount,
+      x: x,
+      tree: tree
+    };
+  };
+  var push = function (step) {
+    var s = base();
+    Object.assign(s, step);
+    steps.push(s);
+  };
+
+  push({
+    kind: "init",
+    lines: [0, 6],
+    hl: null,
+    desc: "Initialization: every vertex starts UNSEEN, fringe = {} and edgeCount = 0."
+  });
+  status[0] = "INTREE";
+  parent[0] = -1;
+  push({
+    kind: "start",
+    lines: [8, 10],
+    hl: { type: "x", v: 0 },
+    desc: "Start at vertex 0: mark it INTREE with parent[0] = -1. It is the root of the tree."
+  });
+
+  var blocked = false;
+  while (edgeCount < n - 1) {
+    push({
+      kind: "loop",
+      lines: [12, 13],
+      hl: { type: "x", v: x },
+      desc: "edgeCount = " + edgeCount + " < " + (n - 1) + ": the tree is not complete, so grow it from x = " + x + ", the vertex just added."
+    });
+    var adjList = g.adj[x];
+    for (var ai = 0; ai < adjList.length; ai++) {
+      var y = adjList[ai][0];
+      var wxy = adjList[ai][1];
+      push({
+        kind: "scan",
+        lines: [14, 15],
+        hl: { type: "edge", a: x, b: y, y: y },
+        desc: "Examine edge (" + x + ", " + y + ") with weight wxy = " + wxy + "."
+      });
+      if (status[y] === "UNSEEN") {
+        status[y] = "FRINGE";
+        parent[y] = x;
+        fringe.set(y, wxy);
+        push({
+          kind: "add",
+          lines: [16, 20],
+          hl: { type: "edge", a: x, b: y, y: y },
+          desc: y + " is UNSEEN: add it to the fringe with candidate edge (" + x + ", " + y + ") of weight " + wxy + "."
+        });
+      } else if (status[y] === "FRINGE" && wxy < fringe.get(y)) {
+        var old = fringe.get(y);
+        parent[y] = x;
+        fringe.set(y, wxy);
+        push({
+          kind: "improve",
+          lines: [21, 24],
+          hl: { type: "edge", a: x, b: y, y: y },
+          desc: y + " is FRINGE with candidate weight " + old + ". Since " + wxy + " < " + old + ", replace its candidate edge by (" + x + ", " + y + ")."
+        });
+      } else if (status[y] === "FRINGE") {
+        push({
+          kind: "keep",
+          lines: [21, 21],
+          hl: { type: "edge", a: x, b: y, y: y },
+          desc: y + " is FRINGE, but weight " + wxy + " is not smaller than its candidate " + fringe.get(y) + ": keep the current candidate edge."
+        });
+      } else {
+        push({
+          kind: "skip",
+          lines: [16, 16],
+          hl: { type: "edge", a: x, b: y, y: y },
+          desc: y + " is already INTREE: skip edge (" + x + ", " + y + ")."
+        });
+      }
+    }
+    if (fringe.size === 0) {
+      push({
+        kind: "blocked",
+        lines: [26, 28],
+        hl: null,
+        desc: "The fringe is empty but edgeCount = " + edgeCount + " < " + (n - 1) + ": no candidate edge exists, so the graph is not connected. Return False."
+      });
+      blocked = true;
+      break;
+    }
+    var best = null;
+    fringe.forEach(function (w, v) {
+      if (best === null || w < fringe.get(best)) best = v;
+    });
+    var minW = fringe.get(best);
+    var tie = false;
+    fringe.forEach(function (w) { if (w === minW) tie = !tie ? tie : tie; });
+    var minCount = 0;
+    fringe.forEach(function (w) { if (w === minW) minCount++; });
+    tie = minCount > 1;
+    push({
+      kind: "select",
+      lines: [30, 32],
+      hl: { type: "select", v: best },
+      desc: tie
+        ? "Select the cheapest candidate: vertex " + best + " with weight " + minW + ", i.e. edge (" + parent[best] + ", " + best + "). It is a tie, and the first vertex inserted into the fringe wins."
+        : "Select the cheapest candidate: vertex " + best + " with weight " + minW + ", i.e. edge (" + parent[best] + ", " + best + ")."
+    });
+    x = best;
+    fringe.delete(x);
+    status[x] = "INTREE";
+    edgeCount += 1;
+    push({
+      kind: "intree",
+      lines: [33, 35],
+      hl: { type: "x", v: x },
+      desc: "Remove " + x + " from the fringe and mark it INTREE: edge (" + parent[x] + ", " + x + ") joins the tree. edgeCount = " + edgeCount + " of " + (n - 1) + "."
+    });
+  }
+  if (!blocked) {
+    var lastTree = steps[steps.length - 1].tree;
+    var total = 0;
+    for (var ti = 0; ti < lastTree.length; ti++) total += W[ek(lastTree[ti][0], lastTree[ti][1])];
+    push({
+      kind: "done",
+      lines: [37, 37],
+      hl: null,
+      desc: "edgeCount = " + (n - 1) + ": the minimum spanning tree is complete, with total weight " + total + ". Return True."
+    });
+  }
+  return steps;
+}
+/*PURE-END*/
+
+// ----- Rendering (plain DOM, no dependencies) -----
+var state = { gi: 0, idx: 0, playing: false, speed: 1 };
+var stepsCache = {};
+function getSteps(gi) {
+  if (!stepsCache[gi]) stepsCache[gi] = buildSteps(GRAPHS[gi]);
+  return stepsCache[gi];
+}
+
+function esc(t) {
+  return String(t)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function edgesOf(g) {
+  var seen = {};
+  var list = [];
+  for (var i = 0; i < g.verts.length; i++) {
+    var v = g.verts[i];
+    for (var j = 0; j < g.adj[v].length; j++) {
+      var u = g.adj[v][j][0], w = g.adj[v][j][1];
+      var k = ek(v, u);
+      if (!seen[k]) {
+        seen[k] = true;
+        list.push({ a: Math.min(v, u), b: Math.max(v, u), w: w });
+      }
+    }
+  }
+  return list;
+}
+
+function weightOf(g, a, b) {
+  for (var j = 0; j < g.adj[a].length; j++) if (g.adj[a][j][0] === b) return g.adj[a][j][1];
+  return 0;
+}
+
+function edgeState(e, s) {
+  var key = ek(e.a, e.b);
+  var st = { stroke: "#d1d5db", width: 2, dash: null };
+  var i;
+  for (i = 0; i < s.fringe.length; i++) {
+    var fv = s.fringe[i][0];
+    if (ek(s.parent[fv], fv) === key) { st.stroke = "#f59e0b"; st.width = 3; st.dash = "7 5"; }
+  }
+  for (i = 0; i < s.tree.length; i++) {
+    if (ek(s.tree[i][0], s.tree[i][1]) === key) { st.stroke = "#16a34a"; st.width = 4; st.dash = null; }
+  }
+  if (s.hl && s.hl.type === "select" && ek(s.parent[s.hl.v], s.hl.v) === key) { st.stroke = "#16a34a"; st.width = 6; st.dash = null; }
+  if (s.hl && s.hl.type === "edge" && ek(s.hl.a, s.hl.b) === key) {
+    // on add/improve the examination has concluded: show the edge in its new
+    // candidate style (emphasized), not as "being examined" blue
+    if (s.kind === "add" || s.kind === "improve") { st.stroke = "#f59e0b"; st.width = 5; st.dash = "7 5"; }
+    else { st.stroke = "#2563eb"; st.width = 5; st.dash = null; }
+  }
+  return st;
+}
+
+var STATUS_COLOR = { INTREE: "#16a34a", FRINGE: "#f59e0b", UNSEEN: "#e5e7eb" };
+var STATUS_TEXT = { INTREE: "#ffffff", FRINGE: "#ffffff", UNSEEN: "#6b7280" };
+var STATUS_LABEL = { INTREE: "#15803d", FRINGE: "#b45309", UNSEEN: "#9ca3af" };
+
+function svgMarkup(g, s) {
+  var edges = edgesOf(g);
+  var out = '<svg class="graph" viewBox="0 0 540 340" xmlns="http://www.w3.org/2000/svg">';
+  for (var i = 0; i < edges.length; i++) {
+    var e = edges[i];
+    var pa = g.pos[e.a], pb = g.pos[e.b];
+    var st = edgeState(e, s);
+    var mx = (pa[0] + pb[0]) / 2, my = (pa[1] + pb[1]) / 2;
+    var dx = pb[0] - pa[0], dy = pb[1] - pa[1];
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var lx = mx - (dy / len) * 11, ly = my + (dx / len) * 11;
+    out += '<line x1="' + pa[0] + '" y1="' + pa[1] + '" x2="' + pb[0] + '" y2="' + pb[1] +
+      '" stroke="' + st.stroke + '" stroke-width="' + st.width + '"' +
+      (st.dash ? ' stroke-dasharray="' + st.dash + '"' : '') + ' stroke-linecap="round"/>';
+    out += '<text x="' + lx + '" y="' + ly + '" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#374151" stroke="#ffffff" stroke-width="4" style="paint-order:stroke">' + e.w + '</text>';
+  }
+  for (var v = 0; v < g.verts.length; v++) {
+    var vid = g.verts[v];
+    var c = g.pos[vid];
+    var stat = s.status[vid];
+    var isX = s.hl && s.hl.type === "x" && s.hl.v === vid;
+    var isSel = s.hl && s.hl.type === "select" && s.hl.v === vid;
+    var isY = s.hl && s.hl.type === "edge" && s.hl.y === vid;
+    if (isX) out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="23" fill="none" stroke="#2563eb" stroke-width="3"/>';
+    if (isSel) out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="23" fill="none" stroke="#16a34a" stroke-width="3"/>';
+    if (isY) out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="23" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="4 3"/>';
+    out += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="17" fill="' + STATUS_COLOR[stat] + '" stroke="#ffffff" stroke-width="2"/>';
+    out += '<text x="' + c[0] + '" y="' + c[1] + '" text-anchor="middle" dy="0.35em" font-size="14" font-weight="700" fill="' + STATUS_TEXT[stat] + '">' + vid + '</text>';
+    out += '<text x="' + c[0] + '" y="' + (c[1] + 31) + '" text-anchor="middle" font-size="9" font-weight="700" fill="' + STATUS_LABEL[stat] + '">' + stat + '</text>';
+  }
+  out += '</svg>';
+  return out;
+}
+
+function fringeTable(s) {
+  if (s.fringe.length === 0) return '<p class="empty">fringe = {}</p>';
+  var out = '<table><thead><tr><th>vertex</th><th>candidate edge</th><th>weight</th></tr></thead><tbody>';
+  for (var i = 0; i < s.fringe.length; i++) {
+    var v = s.fringe[i][0], w = s.fringe[i][1];
+    var rowSel = s.hl && s.hl.type === "select" && s.hl.v === v;
+    var rowY = s.hl && s.hl.type === "edge" && s.hl.y === v;
+    var isMin = true;
+    for (var j = 0; j < s.fringe.length; j++) if (s.fringe[j][1] < w) isMin = false;
+    out += '<tr class="' + (rowSel ? "selrow" : rowY ? "yrow" : "") + '">';
+    out += '<td>' + v + (isMin && !rowSel ? '<span class="min-tag">min</span>' : '') + '</td>';
+    out += '<td>(' + s.parent[v] + ', ' + v + ')</td>';
+    out += '<td>' + w + '</td></tr>';
+  }
+  return out + '</tbody></table>';
+}
+
+function codePanel(s) {
+  var out = '<div class="code">';
+  for (var i = 0; i < CODE.length; i++) {
+    var active = i >= s.lines[0] && i <= s.lines[1];
+    out += '<div class="codeline' + (active ? ' active"' : '"') + '>';
+    out += '<span class="ln">' + (i + 1) + '</span>';
+    out += '<span class="cl">' + esc(CODE[i] || " ") + '</span>';
+    out += '</div>';
+  }
+  return out + '</div>';
+}
+
+function render() {
+  var g = GRAPHS[state.gi];
+  var steps = getSteps(state.gi);
+  var idx = Math.min(state.idx, steps.length - 1);
+  var s = steps[idx];
+  var app = document.getElementById("app");
+
+  var counts = { INTREE: 0, FRINGE: 0, UNSEEN: 0 };
+  for (var i = 0; i < g.verts.length; i++) counts[s.status[g.verts[i]]]++;
+  var treeWeight = 0;
+  for (var t = 0; t < s.tree.length; t++) treeWeight += weightOf(g, s.tree[t][0], s.tree[t][1]);
+
+  var html = '';
+  html += '<div><h1>Prim&#39;s algorithm for the Minimum Spanning Tree</h1>';
+  html += '<p class="sub">Status of each vertex (UNSEEN / FRINGE / INTREE), candidate edges in the fringe, and the min-selection rule. Keyboard: &#8592; / &#8594; to step, space to play/pause.</p></div>';
+
+  html += '<div class="row">';
+  for (i = 0; i < GRAPHS.length; i++) {
+    html += '<button class="btn' + (i === state.gi ? ' dark' : '') + '" onclick="setGraph(' + i + ')">' + esc(GRAPHS[i].name) + '</button>';
+  }
+  html += '<div class="spacer"></div>';
+  html += '<label class="lab">Speed <select onchange="setSpeed(this.value)">';
+  var speeds = [0.5, 1, 2, 4];
+  for (i = 0; i < speeds.length; i++) {
+    html += '<option value="' + speeds[i] + '"' + (speeds[i] === state.speed ? ' selected' : '') + '>' + speeds[i] + 'x</option>';
+  }
+  html += '</select></label></div>';
+
+  html += '<div class="row">';
+  html += '<button class="btn" onclick="resetAll()">&#8634; Reset</button>';
+  html += '<button class="btn" onclick="stepBack()">&#9664; Back</button>';
+  html += '<button class="btn primary" onclick="togglePlay()">' + (state.playing ? '&#9208; Pause' : '&#9654; Play') + '</button>';
+  html += '<button class="btn" onclick="stepFwd()">Forward &#9654;</button>';
+  html += '<span class="stepinfo">Step ' + (idx + 1) + ' / ' + steps.length + '</span>';
+  html += '<div class="spacer"></div>';
+  html += '<span class="chip">edgeCount = ' + s.edgeCount + ' / ' + (g.verts.length - 1) + '</span>';
+  html += '<span class="chip">len(fringe) = ' + s.fringe.length + '</span>';
+  html += '<span class="chip green">tree weight = ' + treeWeight + '</span>';
+  html += '</div>';
+
+  html += '<div class="progress"><div style="width:' + (idx / (steps.length - 1)) * 100 + '%"></div></div>';
+  html += '<div class="narr k-' + s.kind + '">' + esc(s.desc) + '</div>';
+
+  html += '<div class="grid">';
+  html += '<div class="col">';
+  html += '<div class="card">' + svgMarkup(g, s);
+  html += '<div class="legend">';
+  html += '<span><span class="dot" style="background:#16a34a"></span> INTREE</span>';
+  html += '<span><span class="dot" style="background:#f59e0b"></span> FRINGE</span>';
+  html += '<span><span class="dot unseen" style="background:#e5e7eb"></span> UNSEEN</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#16a34a" stroke-width="4"/></svg> tree edge</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#f59e0b" stroke-width="3" stroke-dasharray="5 3"/></svg> candidate edge</span>';
+  html += '<span><svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="#2563eb" stroke-width="5"/></svg> edge being examined</span>';
+  html += '</div></div>';
+  html += '<div class="card"><div class="cardtitle-row"><h2>fringe (candidate edges)</h2><span class="hint">vertex: weight</span></div>';
+  html += fringeTable(s);
+  html += '<div class="counts"><span>INTREE: ' + counts.INTREE + '</span><span>FRINGE: ' + counts.FRINGE + '</span><span>UNSEEN: ' + counts.UNSEEN + '</span></div>';
+  html += '</div></div>';
+
+  html += '<div class="col"><div class="card"><h2 class="cardtitle">mst_Prim(g)</h2>' + codePanel(s) + '</div></div>';
+  html += '</div>';
+
+  app.innerHTML = html;
+}
+
+// ----- Controls -----
+var timer = null;
+function schedule() {
+  clearTimeout(timer);
+  if (!state.playing) return;
+  var steps = getSteps(state.gi);
+  if (state.idx >= steps.length - 1) { state.playing = false; render(); return; }
+  timer = setTimeout(function () {
+    state.idx++;
+    render();
+    schedule();
+  }, 2000 / state.speed);
+}
+function togglePlay() {
+  state.playing = !state.playing;
+  render();
+  schedule();
+}
+function stepFwd() {
+  clearTimeout(timer);
+  state.playing = false;
+  var steps = getSteps(state.gi);
+  state.idx = Math.min(state.idx + 1, steps.length - 1);
+  render();
+}
+function stepBack() {
+  clearTimeout(timer);
+  state.playing = false;
+  state.idx = Math.max(state.idx - 1, 0);
+  render();
+}
+function resetAll() {
+  clearTimeout(timer);
+  state.playing = false;
+  state.idx = 0;
+  render();
+}
+function setGraph(i) {
+  clearTimeout(timer);
+  state.gi = i;
+  state.idx = 0;
+  state.playing = false;
+  render();
+}
+function setSpeed(v) {
+  state.speed = Number(v);
+  schedule();
+}
+
+document.addEventListener("keydown", function (e) {
+  if (e.target && (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (e.key === "ArrowRight") stepFwd();
+  else if (e.key === "ArrowLeft") stepBack();
+  else if (e.key === " ") { e.preventDefault(); togglePlay(); }
+});
+
+render();
+</script>
+</body>
+</html>
