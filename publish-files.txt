@@ -3,3 +3,4 @@ _layouts
 _config.yml
 pdfs/
 anims/
+.gitignore
