@@ -90,6 +90,9 @@ O exame de recurso será no dia 28 Jan.
 * [Hash tables - Chaining](./anims/chaining-interactive.html)
 * [Hash tables - Open addressing](./anims/open-addressing-flexible.html)
 * [Algoritmo de Prim — passo a passo](./anims/prims-algorithm.html)
+* [Ordenação topológica — algoritmo de Kahn](./anims/kahns-topsort.html)
+* [Ordenação topológica — algoritmo de Tarjan](./anims/tarjans-topsort.html)
+* [Floyd-Warshall — caminhos mínimos entre todos os pares](./anims/floyd-warshall.html)
 
 ### Notas JBB
 
